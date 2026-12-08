@@ -17,7 +17,7 @@ import { ArrowLeft,
 import AnimatedIcon from '@/components/AnimatedIcon'
 import ProfilePhotoGate from '@/components/ProfilePhotoGate'
 import WorkerTour from '@/components/WorkerTour'
-import { getExpiryInfo } from '@/utils/docExpiry'
+import { getExpiryInfo, antecedentesNombre } from '@/utils/docExpiry'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toast } from 'sonner'
 
@@ -1554,7 +1554,7 @@ function ExpiryAlertBanner({ worker }: { worker: any }) {
     const items = [
         ...(worker.url_dni_frontal ? [{ title: 'DNI', info: getExpiryInfo(worker.dni_fecha_vencimiento, 'dni') }] : []),
         ...(worker.url_carnet ? [{ title: 'Carnet RETCC', info: getExpiryInfo(worker.fecha_vencimiento_retcc, 'retcc') }] : []),
-        ...(worker.url_antecedentes ? [{ title: 'Antecedentes', info: getExpiryInfo(worker.antecedentes_fecha_vencimiento, 'antecedentes') }] : []),
+        ...(worker.url_antecedentes ? [{ title: antecedentesNombre(worker.antecedentes_tipo), info: getExpiryInfo(worker.antecedentes_fecha_vencimiento, 'antecedentes') }] : []),
     ].filter(x => x.info.level === 'vencido' || x.info.level === 'por_vencer')
 
     if (items.length === 0) return null

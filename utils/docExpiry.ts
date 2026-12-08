@@ -122,11 +122,18 @@ export function formatDate(iso: string | null | undefined): string {
     return d.toLocaleDateString('es-PE', { day: '2-digit', month: 'long', year: 'numeric' })
 }
 
+/** Nombre del documento cargado en url_antecedentes según lo que detectó la IA. */
+export function antecedentesNombre(tipo: string | null | undefined): string {
+    if (tipo === 'cul') return 'Certificado Único Laboral'
+    if (tipo === 'antecedentes') return 'Certificado de antecedentes'
+    return 'Antecedentes / CUL'
+}
+
 /** Dispara la extracción IA y devuelve las fechas. No lanza si falla. */
 export async function extractDocDates(
     imageUrl: string,
     docType: DocKind,
-): Promise<{ fecha_emision: string | null; fecha_caducidad: string | null; fecha_inscripcion: string | null } | null> {
+): Promise<{ fecha_emision: string | null; fecha_caducidad: string | null; fecha_inscripcion: string | null; tipo: 'cul' | 'antecedentes' | null } | null> {
     try {
         const res = await fetch('/api/extract-doc-dates', {
             method: 'POST',
@@ -139,6 +146,7 @@ export async function extractDocDates(
             fecha_emision: json.fecha_emision ?? null,
             fecha_caducidad: json.fecha_caducidad ?? null,
             fecha_inscripcion: json.fecha_inscripcion ?? null,
+            tipo: json.tipo ?? null,
         }
     } catch {
         return null

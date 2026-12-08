@@ -43,12 +43,13 @@ Convierte cualquier formato de fecha (dd/mm/yyyy, "Junio 19, 2026", etc.) a ISO 
 Si una fecha no se ve o no existe, usa null en ese campo.`
     }
     // antecedentes
-    return `Eres un extractor de datos de documentos peruanos. La imagen es un "Certificado de Antecedentes" / "Certiadulto" / certificado único laboral.
-Extrae EXCLUSIVAMENTE estas fechas impresas:
+    return `Eres un extractor de datos de documentos peruanos. La imagen es un "Certificado Único Laboral" (CUL, también llamado Certijoven o Certiadulto) o un "Certificado de Antecedentes".
+Extrae EXCLUSIVAMENTE:
+- "tipo": "cul" si el documento dice "Certificado Único Laboral", "CERTIJOVEN" o "CERTIADULTO"; "antecedentes" si es un certificado de antecedentes policiales, penales o judiciales.
 - "Fecha de emisión"
 - "Fecha de caducidad" (la más importante; suele tener vigencia de 3 meses)
 Responde SOLO con un objeto JSON válido, sin texto adicional ni markdown, con esta forma exacta:
-{"fecha_emision":"YYYY-MM-DD","fecha_caducidad":"YYYY-MM-DD"}
+{"tipo":"cul","fecha_emision":"YYYY-MM-DD","fecha_caducidad":"YYYY-MM-DD"}
 Convierte cualquier formato de fecha (dd/mm/yyyy, "Marzo 19, 2026 09:34", etc.) a ISO YYYY-MM-DD.
 Si una fecha no se ve o no existe, usa null en ese campo.`
 }
@@ -172,6 +173,8 @@ export async function POST(req: NextRequest) {
             fecha_caducidad: fechaCaducidad,
             fecha_inscripcion: toIso(parsed.fecha_inscripcion),
             caducidad_inferida: caducidadInferida,
+            // Solo para antecedentes: qué documento es ("cul" | "antecedentes"), para nombrarlo bien.
+            tipo: docType === 'antecedentes' && (parsed.tipo === 'cul' || parsed.tipo === 'antecedentes') ? parsed.tipo : null,
             raw: parsed,
             extracted_at: new Date().toISOString(),
         }

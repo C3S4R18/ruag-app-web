@@ -531,6 +531,7 @@ export default function FichaForm() {
           } else {
               update.antecedentes_fecha_vencimiento = dates.fecha_caducidad
               update.antecedentes_fecha_emision = dates.fecha_emision
+              if (dates.tipo) update.antecedentes_tipo = dates.tipo
           }
           delete update.ia_meta_patch
 
@@ -553,7 +554,7 @@ export default function FichaForm() {
               ? { fecha_vencimiento_retcc: null, retcc_fecha_inscripcion: null }
               : docType === 'dni'
               ? { dni_fecha_vencimiento: null }
-              : { antecedentes_fecha_vencimiento: null, antecedentes_fecha_emision: null }
+              : { antecedentes_fecha_vencimiento: null, antecedentes_fecha_emision: null, antecedentes_tipo: null }
           setFormData((prev: any) => ({ ...prev, ...update }))
           const uid = user?.id
           if (uid) await supabase.from('fichas').update(update).eq('user_id', uid)

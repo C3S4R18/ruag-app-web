@@ -638,6 +638,7 @@ export default function AdminPage() {
                   } else if (it.docType === 'antecedentes') {
                       if (dates.fecha_caducidad) patch.antecedentes_fecha_vencimiento = dates.fecha_caducidad
                       if (dates.fecha_emision) patch.antecedentes_fecha_emision = dates.fecha_emision
+                      if (dates.tipo) patch.antecedentes_tipo = dates.tipo
                   } else if (it.docType === 'examen_medico') {
                       if (dates.fecha_caducidad) patch.examen_medico_fecha_vencimiento = dates.fecha_caducidad
                       if (dates.fecha_emision) patch.examen_medico_fecha_emision = dates.fecha_emision

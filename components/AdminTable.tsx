@@ -23,7 +23,7 @@ import NormalizedSignatureImage from './NormalizedSignatureImage'
 import WiredLinealIcon from './WiredLinealIcon'
 import LottieJsonIcon from './LottieJsonIcon'
 import AdminGifIcon from './AdminGifIcon'
-import { getExpiryInfo, formatDate, extractDocDates, type ExpiryInfo } from '@/utils/docExpiry'
+import { getExpiryInfo, formatDate, extractDocDates, antecedentesNombre, type ExpiryInfo } from '@/utils/docExpiry'
 
 // --- DOCUMENTOS IMPRIMIBLES SSOMA ---
 import { CargoRisstPrintable } from './CargoRisstPrintable'
@@ -2073,6 +2073,7 @@ function FichaDrawer({ ficha, onClose, onUpdate, onDelete, onDownload, downloadi
                 } else {
                     if (dates.fecha_caducidad) { patch.antecedentes_fecha_vencimiento = dates.fecha_caducidad; detected++ }
                     if (dates.fecha_emision) patch.antecedentes_fecha_emision = dates.fecha_emision
+                    if (dates.tipo) patch.antecedentes_tipo = dates.tipo
                 }
             }
             if (Object.keys(patch).length === 0) {
@@ -2404,7 +2405,7 @@ function FichaDrawer({ ficha, onClose, onUpdate, onDelete, onDownload, downloadi
                                 {([
                                     { title: 'DNI', kind: 'dni' as const, missingKey: 'url_dni_frontal', dateKey: 'dni_fecha_vencimiento', extra: undefined as string | undefined },
                                     { title: 'Carnet RETCC', kind: 'retcc' as const, missingKey: 'url_carnet', dateKey: 'fecha_vencimiento_retcc', extra: formData.retcc_fecha_inscripcion ? `Inscrito: ${formatDate(formData.retcc_fecha_inscripcion)}` : undefined },
-                                    { title: 'Antecedentes / Certiadulto', kind: 'antecedentes' as const, missingKey: 'url_antecedentes', dateKey: 'antecedentes_fecha_vencimiento', extra: formData.antecedentes_fecha_emision ? `Emitido: ${formatDate(formData.antecedentes_fecha_emision)}` : undefined },
+                                    { title: antecedentesNombre(formData.antecedentes_tipo), kind: 'antecedentes' as const, missingKey: 'url_antecedentes', dateKey: 'antecedentes_fecha_vencimiento', extra: formData.antecedentes_fecha_emision ? `Emitido: ${formatDate(formData.antecedentes_fecha_emision)}` : undefined },
                                 ]).map((row) => (
                                     <div key={row.dateKey}>
                                         <ExpiryRow
@@ -2621,7 +2622,7 @@ function VencimientosBell({ workers, onSelectWorker }: { workers: any[]; onSelec
             const checks: { has: boolean; iso: any; kind: 'dni' | 'retcc' | 'antecedentes' | 'examen_medico'; doc: string }[] = [
                 { has: !!w.url_dni_frontal, iso: w.dni_fecha_vencimiento, kind: 'dni', doc: 'DNI' },
                 { has: !!w.url_carnet, iso: w.fecha_vencimiento_retcc, kind: 'retcc', doc: 'Carnet RETCC' },
-                { has: !!w.url_antecedentes, iso: w.antecedentes_fecha_vencimiento, kind: 'antecedentes', doc: 'Antecedentes' },
+                { has: !!w.url_antecedentes, iso: w.antecedentes_fecha_vencimiento, kind: 'antecedentes', doc: antecedentesNombre(w.antecedentes_tipo) },
                 { has: !!w.examen_medico_url, iso: w.examen_medico_fecha_vencimiento, kind: 'examen_medico', doc: 'Examen Médico' },
             ]
             for (const c of checks) {
