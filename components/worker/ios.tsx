@@ -10,14 +10,16 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronRight } from 'lucide-react'
 import type { InputHTMLAttributes, ReactNode } from 'react'
+import { useIsNavidad } from '@/components/Seasonal'
 
 export const EASE_IOS = [0.23, 1, 0.32, 1] as const
 
-export function LargeTitle({ children, subtitle }: { children: ReactNode; subtitle?: ReactNode }) {
+/** `claro`: texto blanco sobre la banda de Navidad. */
+export function LargeTitle({ children, subtitle, claro = false, className = '' }: { children: ReactNode; subtitle?: ReactNode; claro?: boolean; className?: string }) {
   return (
-    <div className="pt-1 pb-2">
-      <h1 className="text-[34px] leading-[41px] font-semibold tracking-[-0.4px] text-ink">{children}</h1>
-      {subtitle && <p className="text-[15px] leading-5 text-muted">{subtitle}</p>}
+    <div className={`pt-1 pb-2 ${className}`}>
+      <h1 className={`text-[34px] leading-[41px] font-semibold tracking-[-0.4px] ${claro ? 'text-white' : 'text-ink'}`}>{children}</h1>
+      {subtitle && <p className={`text-[15px] leading-5 ${claro ? 'text-white/90' : 'text-muted'}`}>{subtitle}</p>}
     </div>
   )
 }
@@ -31,13 +33,14 @@ export function Group({ children, className = '' }: { children: ReactNode; class
   return <div className={`rounded-xl bg-paper overflow-hidden ${className}`}>{children}</div>
 }
 
-type Tone = 'neutral' | 'amber' | 'coral' | 'mint' | 'ink'
+type Tone = 'neutral' | 'amber' | 'coral' | 'mint' | 'ink' | 'navidad'
 const CHIP: Record<Tone, string> = {
   neutral: 'bg-linen text-graphite',
   amber: 'bg-amber-soft text-amber-ink',
   coral: 'bg-coral-soft text-coral',
   mint: 'bg-mint-soft text-mint-deep',
   ink: 'bg-ink text-white',
+  navidad: 'bg-navidad-soft text-navidad',
 }
 
 export function IconChip({ children, tone = 'neutral', round = false }: { children: ReactNode; tone?: Tone; round?: boolean }) {
@@ -132,6 +135,7 @@ export type TabItem<K extends string> = { key: K; label: string; icon: ReactNode
 
 /** Barra de pestañas translúcida de iOS, con la zona segura de la barra de inicio. */
 export function TabBar<K extends string>({ items, active, onSelect }: { items: TabItem<K>[]; active: K; onSelect: (k: K) => void }) {
+  const activo = useIsNavidad() ? 'text-navidad-ink font-semibold' : 'text-ink font-semibold'
   return (
     <nav
       aria-label="Secciones"
@@ -147,7 +151,7 @@ export function TabBar<K extends string>({ items, active, onSelect }: { items: T
               type="button"
               onClick={() => onSelect(it.key)}
               aria-current={on ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] leading-[13px] ${on ? 'text-ink font-semibold' : 'text-muted font-medium'}`}
+              className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] leading-[13px] ${on ? activo : 'text-muted font-medium'}`}
             >
               <span className="relative">
                 {it.icon}

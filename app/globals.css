@@ -254,6 +254,11 @@ html {
   --color-amber-soft: #FFF4E0;
   --color-coral: #C23B3B;
   --color-coral-soft: #FDECEC;
+  /* Navidad (1 dic – 6 ene): solo banda, chat, accesos y pestaña activa. */
+  --color-navidad: #C8102E;
+  --color-navidad-deep: #A80C25;
+  --color-navidad-ink: #B3121B;
+  --color-navidad-soft: #FDE8EA;
   --ease-ios: cubic-bezier(0.23, 1, 0.32, 1);
 }
 

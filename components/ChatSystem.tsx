@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Segmented } from '@/components/worker/ios'
+import { GorroNieve } from '@/components/worker/Navidad'
+import { useIsNavidad } from '@/components/Seasonal'
 import { toast } from 'sonner'
 
 export type ChatChannel = 'rrhh' | 'ssoma'
@@ -86,6 +88,7 @@ export default function ChatSystem({ workerId, workerName, currentUserId, isAdmi
     const [newMessage, setNewMessage] = useState('')
     const [loading, setLoading] = useState(true)
     const [isMinimized, setIsMinimized] = useState(!isOpen)
+    const navidad = useIsNavidad()
     const [isTyping, setIsTyping] = useState(false)
     const [isConnected, setIsConnected] = useState(false)
 
@@ -385,12 +388,13 @@ export default function ChatSystem({ workerId, workerName, currentUserId, isAdmi
                 id="wt-chat"
                 onClick={onOpen}
                 aria-label={unreadCount > 0 ? `Chat con administración, ${unreadCount} sin leer` : 'Chat con administración'}
-                className="fixed right-4 w-14 h-14 rounded-full bg-[#111418] text-white shadow-[0_8px_20px_rgba(17,20,24,0.25)] flex items-center justify-center z-50"
+                className={`fixed right-4 w-14 h-14 rounded-full text-white flex items-center justify-center z-50 ${navidad ? 'bg-navidad shadow-[0_8px_20px_rgba(168,12,37,0.32)]' : 'bg-[#111418] shadow-[0_8px_20px_rgba(17,20,24,0.25)]'}`}
                 style={{ bottom: fabBottom }}
             >
+                {navidad && <GorroNieve />}
                 <MessageCircle size={24} strokeWidth={1.9} />
                 {/* Sin conexión: punto ámbar (el verde fijo no aportaba). */}
-                {!isConnected && <span className="absolute bottom-1 right-1 w-3 h-3 rounded-full bg-amber-400 border-2 border-[#111418]" />}
+                {!isConnected && <span className={`absolute bottom-1 right-1 w-3 h-3 rounded-full bg-amber-400 border-2 ${navidad ? 'border-navidad' : 'border-[#111418]'}`} />}
                 {unreadCount > 0 && (
                     <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-[#C23B3B] text-white text-[12px] leading-5 font-semibold text-center border-2 border-white">
                         {unreadCount > 9 ? '9+' : unreadCount}

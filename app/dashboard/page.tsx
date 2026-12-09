@@ -8,7 +8,8 @@ import ChatSystem from '@/components/ChatSystem'
 import { SUPPORT_PWA_URL } from '@/components/SupportButton'
 import { IosInstallSheet, esIos, estaInstalada } from '@/components/IosInstallHint'
 import WorkerTour, { TOUR_VISTO } from '@/components/WorkerTour'
-import { PumpkinIcon, useIsHalloween } from '@/components/Seasonal'
+import { PumpkinIcon, useIsHalloween, useIsNavidad } from '@/components/Seasonal'
+import { BandaNavidad, EscenaNavidad, Adorno } from '@/components/worker/Navidad'
 import {
   Bell, FileText, ChevronRight, Lock, CheckCircle, Save, X, Loader2, Eye, Home, Download,
   FileCheck, Folder, ExternalLink, FileWarning, ChevronLeft, PenLine, BookOpen, Check,
@@ -335,6 +336,7 @@ interface NotificationItem {
 
 export default function DashboardPage() {
   const halloween = useIsHalloween()
+  const navidad = useIsNavidad()
   const supabase = createClient()
   const router = useRouter()
   
@@ -650,8 +652,8 @@ export default function DashboardPage() {
 
   return (
     <div className="ios-ui flex flex-col h-dvh bg-bone overflow-hidden relative">
-      <main className="flex-1 overflow-y-auto overscroll-contain">
-        <div className={`mx-auto max-w-[640px] px-4 pt-[env(safe-area-inset-top)] ${activeTab === 'ficha' ? 'pb-[calc(24px+env(safe-area-inset-bottom))]' : 'pb-[calc(49px+env(safe-area-inset-bottom)+104px)]'}`}>
+      <main className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+        <div className={`mx-auto max-w-[640px] px-4 pt-[env(safe-area-inset-top)] ${activeTab === 'ficha' ? 'pb-[calc(24px+env(safe-area-inset-bottom))]' : navidad && activeTab === 'home' && !cargando ? 'pb-[calc(49px+env(safe-area-inset-bottom))]' : 'pb-[calc(49px+env(safe-area-inset-bottom)+104px)]'}`}>
 
             {/* Barra superior: foto (en Inicio) y campana; en la ficha, "‹ Inicio". */}
             {activeTab === 'ficha' ? (
@@ -661,9 +663,10 @@ export default function DashboardPage() {
                     </button>
                 </div>
             ) : (
+                <CabeceraNavidad activa={navidad} casa={activeTab === 'home'}>
                 <div className="h-11 flex items-center justify-between">
                     {activeTab === 'home' ? (
-                        <span className="w-[34px] h-[34px] rounded-full overflow-hidden bg-graphite text-white text-[14px] font-semibold flex items-center justify-center">
+                        <span className={`w-[34px] h-[34px] rounded-full overflow-hidden bg-graphite text-white text-[14px] font-semibold flex items-center justify-center ${navidad ? 'ring-[1.5px] ring-white' : ''}`}>
                             {profilePhotoUrl
                                 ? <img src={profilePhotoUrl} alt="" className="w-full h-full object-cover" />
                                 : (halloween ? <PumpkinIcon size={24} /> : (userName || 'R').charAt(0).toUpperCase())}
@@ -674,10 +677,10 @@ export default function DashboardPage() {
                             type="button"
                             aria-label={unreadCount > 0 ? `Notificaciones, ${unreadCount} nuevas` : 'Notificaciones'}
                             onClick={() => { setIsNotifOpen(!isNotifOpen); setNotifications(prev => prev.map(n => ({ ...n, read: true }))) }}
-                            className="relative w-11 h-11 flex items-center justify-center text-ink"
+                            className={`relative w-11 h-11 flex items-center justify-center ${navidad ? 'text-white' : 'text-ink'}`}
                         >
                             <Bell size={22} strokeWidth={1.9} />
-                            {unreadCount > 0 && <span className="absolute top-2 right-2.5 w-2.5 h-2.5 rounded-full bg-coral border-2 border-bone" />}
+                            {unreadCount > 0 && <span className={`absolute top-2 right-2.5 w-2.5 h-2.5 rounded-full border-2 ${navidad ? 'bg-white border-navidad' : 'bg-coral border-bone'}`} />}
                         </button>
                         <AnimatePresence>
                             {isNotifOpen && (
@@ -705,10 +708,8 @@ export default function DashboardPage() {
                         </AnimatePresence>
                     </div>
                 </div>
-            )}
-
-            {activeTab !== 'ficha' && (
-                <LargeTitle subtitle={activeTab === 'home' ? fechaHoy : undefined}>{titulos[activeTab]}</LargeTitle>
+                <LargeTitle subtitle={activeTab === 'home' ? fechaHoy : undefined} claro={navidad} className={navidad && activeTab === 'home' ? 'pr-[130px]' : ''}>{titulos[activeTab]}</LargeTitle>
+                </CabeceraNavidad>
             )}
 
                 {/* VISTA: INICIO — igual que la app: Para hoy, legajo y accesos */}
@@ -726,6 +727,7 @@ export default function DashboardPage() {
                                 const n = vencimientos.length + (unlockedSignDocs > 0 ? 1 : 0) + (pendingMandatoryDownloads > 0 ? 1 : 0)
                                 return n === 0 ? 'Para hoy' : `Para hoy · ${n}`
                             })()}</SectionLabel>
+                            <div className="relative">
                             <Group>
                                 {vencimientos.map((v) => (
                                     <Row
@@ -766,36 +768,49 @@ export default function DashboardPage() {
                                     />
                                 )}
                             </Group>
+                            {navidad && <Adorno src="acebo" style={{ right: -10, top: -26, width: 42 }} />}
+                            </div>
                         </div>
 
-                        <div className="mt-5 rounded-xl bg-paper px-4 py-3.5">
-                            <div className="flex justify-between text-[13px] font-medium text-muted"><span>Tu legajo</span><span className="tnum">{progress}%</span></div>
-                            <p className="mt-1 text-[20px] leading-[25px] font-semibold text-ink tnum">{completedDocs} de {totalDocs} documentos firmados</p>
-                            <ProgressBar value={progress} className="mt-2.5" />
+                        <div className="relative overflow-hidden mt-5 rounded-xl bg-paper px-4 py-3.5">
+                            {navidad && <>
+                                <Adorno src="copo" style={{ right: 60, top: 16, width: 12, opacity: 0.5 }} />
+                                <Adorno src="regalos_pila" style={{ right: 14, bottom: -8, width: 34 }} />
+                            </>}
+                            <div className="relative flex justify-between text-[13px] font-medium text-muted"><span>Tu legajo</span><span className="tnum">{progress}%</span></div>
+                            <p className="relative mt-1 text-[20px] leading-[25px] font-semibold text-ink tnum">{completedDocs} de {totalDocs} documentos firmados</p>
+                            <ProgressBar value={progress} className={`relative mt-2.5 ${navidad ? 'mr-10' : ''}`} />
                         </div>
 
                         <SectionLabel>Accesos rápidos</SectionLabel>
+                        <div className="relative">
                         <Group>
                             <Row
                                 id="wt-ficha"
                                 icon={<FileText size={17} />}
+                                tone={navidad ? 'navidad' : undefined}
                                 title={fichaStatus === 'completado' ? 'Mi ficha' : 'Actualizar ficha'}
                                 subtitle={fichaStatus === 'completado' ? 'Enviada · tus datos y documentos' : 'Datos personales · 5 pasos'}
                                 onClick={() => setActiveTab('ficha')}
                             />
                             <Row
                                 icon={<ClipboardCheck size={17} />}
+                                tone={navidad ? 'navidad' : undefined}
                                 title="Mis registros"
                                 subtitle={totalPendingAction === 0 ? 'Sin documentos por firmar' : totalPendingAction === 1 ? '1 documento por firmar' : `${totalPendingAction} documentos por firmar`}
                                 onClick={() => setActiveTab('documents')}
                             />
                             <Row
                                 icon={<Folder size={17} />}
+                                tone={navidad ? 'navidad' : undefined}
                                 title="Archivos SSOMA"
                                 subtitle="PDFs y anexos de tu legajo"
                                 onClick={() => setActiveTab('uploads')}
                             />
                         </Group>
+                        {navidad && <Adorno src="luces" style={{ right: 8, top: -14, width: 124 }} />}
+                        </div>
+                        {navidad && <EscenaNavidad />}
                     </div>
                 )}
 
@@ -1915,4 +1930,9 @@ function DownloadModal({ data, queueCount, onDownload, userName }: any) {
             </motion.div>
         </div>
     )
+}
+
+/** En Navidad pone la cabecera sobre la banda roja; el resto del año no cambia nada. */
+function CabeceraNavidad({ activa, casa, children }: { activa: boolean; casa: boolean; children: React.ReactNode }) {
+    return activa ? <BandaNavidad casa={casa}>{children}</BandaNavidad> : <>{children}</>
 }

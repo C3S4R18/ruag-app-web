@@ -42,3 +42,10 @@ Mismo diseño que la app Android 11.0 (tokens y reglas en `docs/design/ruag-digi
 - Hojas que suben desde abajo con asa, "Cancelar/Cerrar" a la izquierda y la acción a la derecha; menús de acciones de iOS para elegir (renovar, cerrar sesión).
 - Curva `EASE_IOS` (0.23, 1, 0.32, 1); resortes sin rebote (damping 40, stiffness 380); presión con escala 0.97. Nada en bucle.
 - Mientras carga, Inicio muestra tarjetas vacías: nunca números falsos.
+
+**Temporadas** (`utils/season.ts`, hooks en `components/Seasonal.tsx`, se calculan en el cliente)
+- Octubre: Halloween. Del 1 de diciembre al 6 de enero: Navidad, igual que en Android (página "Navidad" del lienzo).
+- Navidad (`components/worker/Navidad.tsx`, ilustraciones en `public/navidad/`, hechas en ElevenLabs):
+  - Banda roja con nieve detrás del título en las 5 pestañas, salvo en la ficha. En Inicio se suman la casita, el acebo en "Para hoy", los regalos en el legajo, las luces en los accesos y la escena del muñeco al final.
+  - El chat y la pestaña activa van en rojo (tokens `navidad*`).
+  - Los colores de estado no cambian y nada se mueve.

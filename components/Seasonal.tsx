@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { isHalloween } from '@/utils/season'
+import { isHalloween, isNavidad } from '@/utils/season'
 
 /**
  * `true` durante octubre. Se calcula en el cliente (después del primer
@@ -11,6 +11,13 @@ import { isHalloween } from '@/utils/season'
 export function useIsHalloween(): boolean {
     const [on, setOn] = useState(false)
     useEffect(() => { setOn(isHalloween()) }, [])
+    return on
+}
+
+/** `true` del 1 de diciembre al 6 de enero (en el cliente, igual que useIsHalloween). */
+export function useIsNavidad(): boolean {
+    const [on, setOn] = useState(false)
+    useEffect(() => { setOn(isNavidad()) }, [])
     return on
 }
 
