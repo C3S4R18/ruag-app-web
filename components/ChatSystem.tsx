@@ -8,10 +8,10 @@ import { createClient } from '@/utils/supabase/client'
 import {
     Send, X, MessageSquare, Loader2, ShieldCheck,
     Mic, Square, Paperclip, Camera, Video, Trash2, Play, Pause,
-    Briefcase, HardHat, Reply, Maximize2,
+    Briefcase, HardHat, Reply, Maximize2, MessageCircle,
 } from 'lucide-react'
-import AnimatedIcon from '@/components/AnimatedIcon'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Segmented } from '@/components/worker/ios'
 import { toast } from 'sonner'
 
 export type ChatChannel = 'rrhh' | 'ssoma'
@@ -23,8 +23,11 @@ interface ChatSystemProps {
     isAdmin: boolean
     isOpen: boolean
     onClose: () => void
+    onOpen?: () => void
     /** Canal inicial. Si el admin abre desde una notificación, viene fijado. */
     initialChannel?: ChatChannel
+    /** Altura del botón flotante del obrero (sobre la barra de pestañas). */
+    fabBottom?: string
 }
 
 type PreviewMedia = {
@@ -77,7 +80,7 @@ function ChatGifIcon({ src, alt, size = 'md' }: { src: string; alt: string; size
     )
 }
 
-export default function ChatSystem({ workerId, workerName, currentUserId, isAdmin, isOpen, onClose, initialChannel = 'rrhh' }: ChatSystemProps) {
+export default function ChatSystem({ workerId, workerName, currentUserId, isAdmin, isOpen, onClose, onOpen, initialChannel = 'rrhh', fabBottom = 'calc(1.5rem + env(safe-area-inset-bottom))' }: ChatSystemProps) {
     const supabase = createClient()
     const [messages, setMessages] = useState<any[]>([])
     const [newMessage, setNewMessage] = useState('')
@@ -111,10 +114,10 @@ export default function ChatSystem({ workerId, workerName, currentUserId, isAdmi
     const videoInputRef = useRef<HTMLInputElement>(null)
     const cameraInputRef = useRef<HTMLInputElement>(null)
 
-    // Sincronizar apertura (Admin)
+    // La página decide si el chat está abierto (admin y trabajador).
     useEffect(() => {
-        if (isAdmin) setIsMinimized(!isOpen)
-    }, [isOpen, isAdmin])
+        setIsMinimized(!isOpen)
+    }, [isOpen])
 
     // Al abrir el chat, reiniciamos el contador de no leídos
     useEffect(() => {
@@ -375,50 +378,24 @@ export default function ChatSystem({ workerId, workerName, currentUserId, isAdmi
     if (isMinimized && !isAdmin) {
         return (
             <motion.button
-                initial={{ scale: 0, y: 40 }}
-                animate={{ scale: 1, y: 0 }}
-                transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-                whileHover={{ scale: 1.08, y: -2 }}
-                whileTap={{ scale: 0.94 }}
-                onClick={() => setIsMinimized(false)}
-                className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-6 w-16 h-16 bg-[#0B1220] rounded-full shadow-2xl shadow-slate-900/30 flex items-center justify-center z-50 border border-white/10"
+                initial={{ scale: 0.9, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+                whileTap={{ scale: 0.96 }}
+                id="wt-chat"
+                onClick={onOpen}
+                aria-label={unreadCount > 0 ? `Chat con administración, ${unreadCount} sin leer` : 'Chat con administración'}
+                className="fixed right-4 w-14 h-14 rounded-full bg-[#111418] text-white shadow-[0_8px_20px_rgba(17,20,24,0.25)] flex items-center justify-center z-50"
+                style={{ bottom: fabBottom }}
             >
-                {/* Halo animado */}
-                <motion.span
-                    aria-hidden
-                    className="absolute inset-0 rounded-full bg-emerald-400/30"
-                    animate={{ scale: [1, 1.22, 1], opacity: [0.5, 0, 0.5] }}
-                    transition={{ duration: 2.4, repeat: Infinity, ease: 'easeOut' }}
-                />
-                {/* Halo extra cuando hay no leídos */}
+                <MessageCircle size={24} strokeWidth={1.9} />
+                {/* Sin conexión: punto ámbar (el verde fijo no aportaba). */}
+                {!isConnected && <span className="absolute bottom-1 right-1 w-3 h-3 rounded-full bg-amber-400 border-2 border-[#111418]" />}
                 {unreadCount > 0 && (
-                    <motion.span
-                        aria-hidden
-                        className="absolute inset-0 rounded-full ring-2 ring-emerald-400/60"
-                        animate={{ scale: [1, 1.35], opacity: [0.75, 0] }}
-                        transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut' }}
-                    />
-                )}
-
-                <div className="relative">
-                    <span className="flex items-center justify-center w-11 h-11 rounded-full bg-white shadow-inner">
-                        <AnimatedIcon name="chat" size={30} bounceOnMount={false} blend={false} />
+                    <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1.5 rounded-full bg-[#C23B3B] text-white text-[12px] leading-5 font-semibold text-center border-2 border-white">
+                        {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
-
-                    {/* INDICADOR DE CONEXIÓN */}
-                    <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#0B1220] ${isConnected ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]' : 'bg-amber-400'}`}></span>
-
-                    {/* CONTADOR DE MENSAJES NO LEÍDOS */}
-                    {unreadCount > 0 && (
-                        <motion.div
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            className="absolute -top-2.5 -right-2.5 bg-emerald-500 text-white text-xs font-extrabold w-6 h-6 flex items-center justify-center rounded-full border-2 border-[#0B1220] shadow-md"
-                        >
-                            {unreadCount > 9 ? '+9' : unreadCount}
-                        </motion.div>
-                    )}
-                </div>
+                )}
             </motion.button>
         )
     }
@@ -428,7 +405,8 @@ export default function ChatSystem({ workerId, workerName, currentUserId, isAdmi
     // Estilos dinámicos según quién lo ve
     const containerStyle = isAdmin
         ? "fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-[0_-12px_60px_rgba(15,23,42,0.18)] z-[70] border-l border-slate-200/80 flex flex-col"
-        : "fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-6 w-80 md:w-96 h-[520px] bg-white rounded-3xl shadow-2xl shadow-slate-900/15 z-50 border border-slate-200/70 flex flex-col overflow-hidden"
+        // Obrero: hoja de iPhone a pantalla casi completa; en escritorio, tarjeta flotante.
+        : "fixed inset-x-0 bottom-0 top-[calc(12px+env(safe-area-inset-top))] rounded-t-xl md:inset-auto md:bottom-[calc(6rem+env(safe-area-inset-bottom))] md:right-6 md:w-96 md:h-[560px] md:rounded-3xl bg-white shadow-2xl shadow-slate-900/15 z-[60] border border-slate-200/70 flex flex-col overflow-hidden"
 
     return (
         <AnimatePresence>
@@ -437,69 +415,86 @@ export default function ChatSystem({ workerId, workerName, currentUserId, isAdmi
                     {isAdmin && <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={onClose} className="fixed inset-0 bg-slate-900/40 z-[65] backdrop-blur-sm" />}
 
                     <motion.div
-                        initial={isAdmin ? { x: "100%" } : { opacity: 0, y: 20, scale: 0.95 }}
-                        animate={isAdmin ? { x: 0 } : { opacity: 1, y: 0, scale: 1 }}
-                        exit={isAdmin ? { x: "100%" } : { opacity: 0, y: 20, scale: 0.95 }}
-                        transition={{ type: "spring", damping: 25, stiffness: 300 }}
+                        initial={isAdmin ? { x: "100%" } : { y: "100%" }}
+                        animate={isAdmin ? { x: 0 } : { y: 0 }}
+                        exit={isAdmin ? { x: "100%" } : { y: "100%" }}
+                        transition={isAdmin ? { type: "spring", damping: 25, stiffness: 300 } : { type: "spring", damping: 40, stiffness: 380 }}
                         className={containerStyle}
                     >
-                        {/* HEADER · charcoal minimalista + tabs de canal */}
-                        <div className="relative overflow-hidden shrink-0 text-white border-b border-slate-800/50">
-                            <div className="absolute inset-0 bg-[#0B1220] -z-10"/>
-                            <motion.div
-                                aria-hidden
-                                animate={{ scale: [1, 1.18, 1], opacity: [0.15, 0.3, 0.15] }}
-                                transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-                                className="absolute -top-12 -right-12 w-44 h-44 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none"
-                            />
-                            <div className="relative px-5 py-3.5 flex justify-between items-center">
-                                <div className="flex items-center gap-3 z-10 min-w-0">
-                                    <div className="relative shrink-0">
-                                        <div className="w-10 h-10 rounded-2xl flex items-center justify-center font-black bg-white/10 text-emerald-300 border border-white/15 backdrop-blur-sm">
-                                            {isAdmin ? workerName.charAt(0) : <ShieldCheck size={16}/>}
+                        {/* HEADER */}
+                        {isAdmin ? (
+                            <div className="relative overflow-hidden shrink-0 text-white border-b border-slate-800/50">
+                                <div className="absolute inset-0 bg-[#0B1220] -z-10"/>
+                                <motion.div
+                                    aria-hidden
+                                    animate={{ scale: [1, 1.18, 1], opacity: [0.15, 0.3, 0.15] }}
+                                    transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+                                    className="absolute -top-12 -right-12 w-44 h-44 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none"
+                                />
+                                <div className="relative px-5 py-3.5 flex justify-between items-center">
+                                    <div className="flex items-center gap-3 z-10 min-w-0">
+                                        <div className="relative shrink-0">
+                                            <div className="w-10 h-10 rounded-2xl flex items-center justify-center font-black bg-white/10 text-emerald-300 border border-white/15 backdrop-blur-sm">
+                                                {isAdmin ? workerName.charAt(0) : <ShieldCheck size={16}/>}
+                                            </div>
+                                            <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full ring-2 ring-[#0B1220] ${isConnected ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]' : 'bg-amber-400'}`}></span>
                                         </div>
-                                        <span className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full ring-2 ring-[#0B1220] ${isConnected ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.7)]' : 'bg-amber-400'}`}></span>
+                                        <div className="min-w-0">
+                                            <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-slate-400">
+                                                {isAdmin ? 'Trabajador' : `Canal · ${activeChannel === 'rrhh' ? 'RRHH' : 'SSOMA'}`}
+                                            </span>
+                                            <h3 className="font-black text-[14px] tracking-tight text-white leading-tight truncate uppercase">
+                                                {isAdmin ? workerName : (activeChannel === 'rrhh' ? 'RR.HH.' : 'SSOMA · Seguridad')}
+                                            </h3>
+                                        </div>
                                     </div>
-                                    <div className="min-w-0">
-                                        <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-slate-400">
-                                            {isAdmin ? 'Trabajador' : `Canal · ${activeChannel === 'rrhh' ? 'RRHH' : 'SSOMA'}`}
-                                        </span>
-                                        <h3 className="font-black text-[14px] tracking-tight text-white leading-tight truncate uppercase">
-                                            {isAdmin ? workerName : (activeChannel === 'rrhh' ? 'RR.HH.' : 'SSOMA · Seguridad')}
-                                        </h3>
-                                    </div>
+                                    <button
+                                        onClick={onClose}
+                                        className="relative z-10 flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.06] border border-white/10 hover:bg-white/[0.12] text-slate-300 hover:text-white transition-colors shrink-0"
+                                    >
+                                        <X size={16} />
+                                    </button>
                                 </div>
-                                <button
-                                    onClick={() => isAdmin ? onClose() : setIsMinimized(true)}
-                                    className="relative z-10 flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.06] border border-white/10 hover:bg-white/[0.12] text-slate-300 hover:text-white transition-colors shrink-0"
-                                >
-                                    <X size={16} />
-                                </button>
-                            </div>
 
-                            {/* TABS de canal — segmented control */}
-                            <div className="relative px-3 pb-3">
-                                <div className="relative flex p-1 rounded-2xl bg-white/[0.05] border border-white/10">
-                                    <motion.div
-                                        className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-emerald-500/90 shadow-[0_4px_18px_rgba(16,185,129,0.4)]"
-                                        animate={{ x: activeChannel === 'rrhh' ? 0 : '100%' }}
-                                        transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-                                    />
-                                    <button
-                                        onClick={() => setActiveChannel('rrhh')}
-                                        className={`relative z-10 flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[10.5px] font-bold uppercase tracking-[0.18em] transition-colors ${activeChannel === 'rrhh' ? 'text-white' : 'text-slate-400'}`}
-                                    >
-                                        <Briefcase size={12}/> RR.HH.
-                                    </button>
-                                    <button
-                                        onClick={() => setActiveChannel('ssoma')}
-                                        className={`relative z-10 flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[10.5px] font-bold uppercase tracking-[0.18em] transition-colors ${activeChannel === 'ssoma' ? 'text-white' : 'text-slate-400'}`}
-                                    >
-                                        <HardHat size={12}/> SSOMA
-                                    </button>
+                                {/* TABS de canal — segmented control */}
+                                <div className="relative px-3 pb-3">
+                                    <div className="relative flex p-1 rounded-2xl bg-white/[0.05] border border-white/10">
+                                        <motion.div
+                                            className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-xl bg-emerald-500/90 shadow-[0_4px_18px_rgba(16,185,129,0.4)]"
+                                            animate={{ x: activeChannel === 'rrhh' ? 0 : '100%' }}
+                                            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+                                        />
+                                        <button
+                                            onClick={() => setActiveChannel('rrhh')}
+                                            className={`relative z-10 flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[10.5px] font-bold uppercase tracking-[0.18em] transition-colors ${activeChannel === 'rrhh' ? 'text-white' : 'text-slate-400'}`}
+                                        >
+                                            <Briefcase size={12}/> RR.HH.
+                                        </button>
+                                        <button
+                                            onClick={() => setActiveChannel('ssoma')}
+                                            className={`relative z-10 flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[10.5px] font-bold uppercase tracking-[0.18em] transition-colors ${activeChannel === 'ssoma' ? 'text-white' : 'text-slate-400'}`}
+                                        >
+                                            <HardHat size={12}/> SSOMA
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        ) : (
+                            <div className="ios-ui shrink-0 bg-white border-b-[0.5px] border-[#E4E6EA]">
+                                <div className="grid grid-cols-[1fr_auto_1fr] items-center h-[52px] px-4">
+                                    <button type="button" onClick={onClose} className="justify-self-start min-h-[44px] text-[17px] text-ink">Cerrar</button>
+                                    <div className="text-center">
+                                        <p className="text-[17px] leading-[22px] font-semibold text-ink">Administración</p>
+                                        <p className={`text-[12px] leading-4 ${isConnected ? 'text-mint-deep' : 'text-amber-ink'}`}>{isConnected ? 'En línea' : 'Conectando…'}</p>
+                                    </div>
+                                    <span />
+                                </div>
+                                <div className="px-4 pb-2.5">
+                                    <Segmented label="Canal" options={['RR.HH.', 'SSOMA']} value={activeChannel === 'rrhh' ? 0 : 1}
+                                        onChange={(i) => setActiveChannel(i === 0 ? 'rrhh' : 'ssoma')} />
+                                </div>
+                            </div>
+                        )}
 
                         {/* MESSAGES LIST — filtrada por canal activo */}
                         <div className="flex-1 overflow-y-auto px-4 py-5 space-y-2.5 scroll-smooth bg-slate-50/60" ref={scrollRef}>
@@ -520,7 +515,9 @@ export default function ChatSystem({ workerId, workerName, currentUserId, isAdmi
                                             <div className="w-14 h-14 bg-white border border-slate-200 rounded-2xl flex items-center justify-center mx-auto text-emerald-600 shadow-sm">
                                                 <MessageSquare size={22}/>
                                             </div>
-                                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.18em]">SIN MENSAJES EN {activeChannel === 'rrhh' ? 'RRHH' : 'SSOMA'}</p>
+                                            {isAdmin
+                                                ? <p className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.18em]">SIN MENSAJES EN {activeChannel === 'rrhh' ? 'RRHH' : 'SSOMA'}</p>
+                                                : <p className="text-[15px] font-semibold text-[#111418]">Aún no hay mensajes con {activeChannel === 'rrhh' ? 'RR.HH.' : 'SSOMA'}</p>}
                                             <p className="text-slate-500 max-w-[220px] mx-auto leading-relaxed">Escribe un mensaje, envía un audio o adjunta una foto.</p>
                                         </div>
                                     )
@@ -543,7 +540,7 @@ export default function ChatSystem({ workerId, workerName, currentUserId, isAdmi
                                             className={`group flex flex-col ${isMe ? 'items-end' : 'items-start'} ${samePrev ? '!mt-0.5' : 'mt-2'}`}
                                         >
                                             {!samePrev && (
-                                                <span className={`text-[9px] font-bold uppercase tracking-[0.18em] mb-1 px-1 ${isMe ? 'text-emerald-700' : 'text-slate-500'}`}>
+                                                <span className={isAdmin ? `text-[9px] font-bold uppercase tracking-[0.18em] mb-1 px-1 ${isMe ? 'text-emerald-700' : 'text-slate-500'}` : 'text-[12px] font-medium text-[#5B616B] mb-1 px-1'}>
                                                     {isMe ? 'Tú' : (isAdmin ? workerName.split(' ')[0] : 'Administrador')}
                                                 </span>
                                             )}
@@ -554,7 +551,7 @@ export default function ChatSystem({ workerId, workerName, currentUserId, isAdmi
                                             <div
                                                 className={`relative transition-all overflow-hidden backdrop-blur ${
                                                     isMe
-                                                        ? `bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-lg shadow-emerald-500/20 rounded-[24px] rounded-br-md`
+                                                        ? (isAdmin ? `bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-lg shadow-emerald-500/20 rounded-[24px] rounded-br-md` : `bg-[#111418] text-white rounded-[20px] rounded-br-md`)
                                                         : `bg-white text-slate-800 border border-slate-200/80 shadow-sm rounded-[24px] rounded-bl-md`
                                                 }`}
                                             >

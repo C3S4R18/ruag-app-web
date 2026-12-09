@@ -1,14 +1,13 @@
 'use client'
 
-import type { ReactNode } from 'react'
 import { PumpkinIcon, useIsHalloween } from '@/components/Seasonal'
-import AppIcon from '@/components/AppIcon'
 import { useMemo, useState } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
+import { EASE_IOS, Field, Group, PrimaryButton, SecondaryButton } from '@/components/worker/ios'
 
 type ViewMode = 'login' | 'register'
 
@@ -48,9 +47,14 @@ export default function AuthPage() {
   const [register, setRegister] = useState<RegisterState>(initialRegisterState)
   const [showLoginPassword, setShowLoginPassword] = useState(false)
   const [showRegisterPassword, setShowRegisterPassword] = useState(false)
+  const [step, setStep] = useState<1 | 2>(1)
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (!login.identifier.trim() || !login.password) {
+      toast.error('Completa tu DNI o correo y la contraseña.')
+      return
+    }
     setLoading(true)
 
     try {
@@ -202,6 +206,7 @@ export default function AuthPage() {
         password: register.password,
       })
       setRegister(initialRegisterState)
+      setStep(1)
       setView('login')
 
       toast.success('Cuenta creada', {
@@ -212,303 +217,123 @@ export default function AuthPage() {
     }
   }
 
+  const irA = (v: ViewMode) => { setView(v); setStep(1) }
+
+  const continuarRegistro = () => {
+    if (register.dni.trim().length < 8) { toast.error('El DNI debe tener al menos 8 dígitos.'); return }
+    if (!register.nombres.trim() || !register.apPaterno.trim()) { toast.error('Completa tus nombres y tu apellido paterno.'); return }
+    setStep(2)
+  }
+
+  const encabezado = view === 'login'
+    ? { titulo: 'Bienvenido de vuelta', texto: 'Entra con tu DNI o correo para ver tus documentos, firmas y mensajes.' }
+    : step === 1
+      ? { titulo: 'Crea tu cuenta', texto: 'Estos datos quedan vinculados a tu ficha del trabajador.' }
+      : { titulo: 'Datos de acceso', texto: 'Con este correo y contraseña entrarás a la app.' }
+  const pantalla = view === 'login' ? 'login' : `register-${step}`
+
+  const ojo = (visible: boolean, alternar: () => void) => (
+    <button type="button" onClick={alternar} aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+      className="w-11 h-11 shrink-0 flex items-center justify-center text-hint">
+      {visible ? <EyeOff size={20} strokeWidth={1.9} /> : <Eye size={20} strokeWidth={1.9} />}
+    </button>
+  )
+
   return (
-    <div className="ruag-login relative min-h-screen w-full overflow-x-hidden bg-[linear-gradient(180deg,#f8fbff_0%,#eef5ff_52%,#ffffff_100%)] lg:grid lg:h-screen lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:overflow-hidden">
-
-      {/* ╔══════════════════════════════════════════════════════════╗
-          ║  PANEL IZQUIERDO — sólo desktop. Full-bleed, editorial.   ║
-          ╚══════════════════════════════════════════════════════════╝ */}
-      <aside className="ruag-login-aside relative hidden h-full overflow-hidden bg-[radial-gradient(circle_at_18%_12%,_rgba(56,114,255,0.55),_transparent_55%),radial-gradient(circle_at_85%_88%,_rgba(14,165,233,0.35),_transparent_50%),linear-gradient(160deg,#0b1430_0%,#101b38_45%,#0a1228_100%)] text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-        {/* Pattern grid sutil */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.08]"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(255,255,255,0.6) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.6) 1px, transparent 1px)',
-            backgroundSize: '44px 44px',
-            maskImage: 'radial-gradient(ellipse at center, black 40%, transparent 80%)',
-          }}
-        />
-        <div aria-hidden className="pointer-events-none absolute -right-32 top-32 h-[420px] w-[420px] rounded-full bg-blue-400/20 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -left-20 bottom-0 h-[360px] w-[360px] rounded-full bg-cyan-300/15 blur-3xl" />
-
-        {/* TOP — brand */}
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/15 bg-white/[0.06] backdrop-blur-sm">
-            {halloween ? <PumpkinIcon size={34} /> : <ShieldCheck className="text-blue-200" size={24} />}
+    <div className="ios-ui min-h-dvh bg-ink flex justify-center md:items-center md:py-10">
+      <div className="w-full max-w-[440px] min-h-dvh md:min-h-0 flex flex-col">
+        <header className="px-6 pt-[calc(48px+env(safe-area-inset-top))] pb-11 md:pt-2 flex flex-col gap-9">
+          <div className="flex items-center gap-3">
+            {halloween
+              ? <PumpkinIcon size={40} />
+              : <img src="/apple-icon.png" alt="" className="w-10 h-10 rounded-[10px]" />}
+            <span className="text-[17px] font-semibold text-[#E2E4E7]">RUAG Digital</span>
           </div>
-          <div>
-            <div className="text-[12px] font-bold uppercase tracking-[0.28em] text-blue-200">RUAG DIGITAL</div>
-            <div className="text-xs text-white/55">
-              Portal del trabajador · {halloween ? 'Edición Halloween' : 'Edición 2026'}
-            </div>
-          </div>
-        </div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={pantalla}
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}
+              transition={{ duration: 0.22, ease: EASE_IOS }}>
+              <h1 className="text-[34px] leading-[41px] font-semibold tracking-[-0.4px] text-[#F7F8F8]">{encabezado.titulo}</h1>
+              <p className="mt-2 text-[17px] leading-[22px] text-[#9AA1AB]">{encabezado.texto}</p>
+            </motion.div>
+          </AnimatePresence>
+        </header>
 
-        {/* MIDDLE — claim editorial */}
-        <div className="relative z-10 flex max-w-[640px] flex-col gap-7">
-          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-blue-100 backdrop-blur-sm">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.8)]" />
-            Acceso del obrero
-          </div>
-
-          <h1 className="text-[2.6rem] font-black leading-[1.02] tracking-tight xl:text-[3.4rem]">
-            Tu ficha, tu SSOMA,
-            <br />
-            <span className="bg-gradient-to-r from-blue-200 via-cyan-200 to-white bg-clip-text italic text-transparent">
-              en un solo acceso.
-            </span>
-          </h1>
-
-          <p className="max-w-[480px] text-[15px] leading-7 text-white/70 xl:text-base xl:leading-8">
-            Completa tu ficha, revisa tus documentos SSOMA y chatea con el
-            administrador desde el mismo portal. Sin papeles, sin idas y vueltas.
-          </p>
-
-          {/* Feature list */}
-          <div className="mt-2 grid max-w-[540px] gap-3">
-            <FeatureRow asset="/icons/dni-registro.gif" title="Registro por DNI" description="Crea tu cuenta en segundos con tu documento." />
-            <FeatureRow asset="/icons/check.gif" title="Documentos SSOMA visibles" description="Tu ficha, tus videos y certificados siempre a mano." />
-            <FeatureRow asset="/icons/chat.gif" title="Chat con el administrador" description="Resuelve dudas y envía pendientes en tiempo real." />
-          </div>
-        </div>
-
-        {/* BOTTOM — métricas + footer */}
-        <div className="relative z-10 flex flex-col gap-5">
-          <div className="grid grid-cols-3 gap-3 border-y border-white/10 py-5">
-            <MetricCell value="100%" label="Digital" />
-            <MetricCell value="24/7" label="Disponible" />
-            <MetricCell value="0" label="Papeles" />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-[11px] text-white/50">
-            <span>© 2026 RUAG S.R. LTDA</span>
-            <span className="font-mono uppercase tracking-[0.2em]">v 1.0 · Lima · PE</span>
-          </div>
-        </div>
-      </aside>
-
-      {/* ╔══════════════════════════════════════════════════════════╗
-          ║  PANEL DERECHO — formulario (también es el único en cel)  ║
-          ╚══════════════════════════════════════════════════════════╝ */}
-      <section className="relative flex min-h-screen items-center justify-center px-4 py-6 sm:px-8 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:px-10 lg:py-10 xl:px-14">
-        {/* Decorativos sólo desktop derecha */}
-        <div aria-hidden className="pointer-events-none absolute right-[-8rem] top-[-4rem] hidden h-72 w-72 rounded-full bg-blue-200/40 blur-3xl lg:block" />
-        <div aria-hidden className="pointer-events-none absolute bottom-[-6rem] left-[-6rem] hidden h-72 w-72 rounded-full bg-indigo-200/30 blur-3xl lg:block" />
-
-        <div className="relative z-10 w-full min-w-0 max-w-[460px] lg:max-w-[580px] xl:max-w-[640px]">
-            {/* Brand chip — sólo móvil, encima del form */}
-            <div className="mb-4 flex items-center gap-3 lg:hidden">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#101b38] shadow-[0_12px_28px_rgba(16,27,56,0.18)]">
-                <ShieldCheck className="text-blue-200" size={20} />
-              </div>
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-[0.22em] text-blue-700">RUAG DIGITAL</div>
-                <div className="text-[11px] text-slate-500">Portal del trabajador</div>
-              </div>
-            </div>
-            <div className="mb-5 rounded-[22px] border border-white/80 bg-white/80 p-1 shadow-[0_18px_48px_rgba(15,23,42,0.08)] backdrop-blur-sm lg:mb-6">
-              <div className="relative flex">
-                <motion.div
-                  className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-[18px] bg-[#101b38]"
-                  animate={{ x: view === 'login' ? 0 : '100%' }}
-                  transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-                />
-                <button
-                  onClick={() => setView('login')}
-                  className={`relative z-10 flex-1 rounded-[18px] px-4 py-3 text-sm font-bold transition-colors lg:py-3.5 lg:text-[15px] ${view === 'login' ? 'text-white' : 'text-slate-500'}`}
-                >
-                  Ingresar
-                </button>
-                <button
-                  onClick={() => setView('register')}
-                  className={`relative z-10 flex-1 rounded-[18px] px-4 py-3 text-sm font-bold transition-colors lg:py-3.5 lg:text-[15px] ${view === 'register' ? 'text-white' : 'text-slate-500'}`}
-                >
-                  Crear cuenta
-                </button>
-              </div>
-            </div>
-
-            <AnimatePresence mode="wait">
+        <main className="flex-1 md:flex-none bg-bone rounded-t-2xl md:rounded-2xl px-4 pt-6 pb-[calc(34px+env(safe-area-inset-bottom))] md:pb-6 flex flex-col overflow-hidden">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={pantalla} className="flex-1 flex flex-col"
+              initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16, transition: { duration: 0.15 } }}
+              transition={{ duration: 0.28, ease: EASE_IOS }}>
               {view === 'login' ? (
-                <motion.div
-                  key="login"
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.24 }}
-                  className="rounded-[26px] border border-white/80 bg-white/88 p-5 shadow-[0_20px_64px_rgba(15,23,42,0.10)] backdrop-blur-sm lg:rounded-[30px] lg:p-8 xl:p-9"
-                >
-                  <div className="mb-5 flex items-start justify-between gap-4 lg:mb-7">
-                    <div>
-                      <div className="mb-2 inline-flex rounded-full bg-blue-50 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700 lg:text-[11px]">
-                        Portal obrero
-                      </div>
-                      <h2 className="text-2xl font-black tracking-tight text-slate-950 lg:text-[2rem] xl:text-[2.25rem]">Iniciar sesión</h2>
-                      <p className="mt-1.5 text-[13px] leading-5 text-slate-500 lg:mt-2 lg:text-[14.5px] lg:leading-6">
-                        Ingresa con tu DNI o correo y continúa con tu ficha.
-                      </p>
-                    </div>
-                    <div className="lg:hidden">
-                      <GifBadge src="/icons/correo-sesion.gif" alt="Correo sesión" size={64} />
-                    </div>
-                    <div className="hidden lg:block">
-                      <GifBadge src="/icons/correo-sesion.gif" alt="Correo sesión" size={84} />
-                    </div>
-                  </div>
-
-                  <form onSubmit={handleLogin} className="space-y-3 lg:space-y-4">
-                    <AuthField
-                      asset="/icons/correo-sesion.gif"
-                      name="identifier"
-                      value={login.identifier}
-                      onChange={(value) => setLogin((prev) => ({ ...prev, identifier: value }))}
-                      placeholder="DNI o correo electrónico"
-                      autoComplete="username"
-                    />
-                    <AuthField
-                      asset="/icons/contrasena.gif"
-                      name="password"
-                      value={login.password}
-                      onChange={(value) => setLogin((prev) => ({ ...prev, password: value }))}
-                      placeholder="Contraseña"
+                <form onSubmit={handleLogin} className="flex-1 flex flex-col gap-2.5">
+                  <Group>
+                    <Field label="Usuario" name="identifier" placeholder="DNI o correo" autoComplete="username" autoCapitalize="none"
+                      value={login.identifier} onChange={(e) => setLogin((prev) => ({ ...prev, identifier: e.target.value }))} />
+                    <Field label="Contraseña" name="password" placeholder="Obligatoria" autoComplete="current-password"
                       type={showLoginPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      trailing={
-                        <button
-                          type="button"
-                          onClick={() => setShowLoginPassword((prev) => !prev)}
-                          className="text-slate-400 transition hover:text-slate-700"
-                        >
-                          {showLoginPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                        </button>
-                      }
-                    />
-
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        className="text-xs font-semibold text-blue-600 transition hover:text-blue-700"
-                        onClick={() => toast.message('Habla con el administrador para recuperar el acceso.')}
-                      >
-                        Problemas para ingresar
-                      </button>
-                    </div>
-
-                    <SubmitButton loading={loading} text="Entrar al portal" />
-                  </form>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="register"
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.24 }}
-                  className="rounded-[26px] border border-white/80 bg-white/88 p-5 shadow-[0_20px_64px_rgba(15,23,42,0.10)] backdrop-blur-sm lg:rounded-[30px] lg:p-8 xl:p-9"
-                >
-                  <div className="mb-4 flex items-start justify-between gap-4 lg:mb-6">
-                    <div>
-                      <div className="mb-2 inline-flex rounded-full bg-indigo-50 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-700 lg:text-[11px]">
-                        Nuevo acceso
-                      </div>
-                      <h2 className="text-2xl font-black tracking-tight text-slate-950 lg:text-[2rem] xl:text-[2.25rem]">Crear cuenta</h2>
-                      <p className="mt-1.5 text-[13px] leading-5 text-slate-500 lg:mt-2 lg:text-[14.5px] lg:leading-6">
-                        Tu cuenta quedará enlazada a tu ficha de trabajador.
-                      </p>
-                    </div>
-                    <div className="lg:hidden">
-                      <GifBadge src="/icons/crea-tu-cuenta.gif" alt="Crear cuenta" size={64} />
-                    </div>
-                    <div className="hidden lg:block">
-                      <GifBadge src="/icons/crea-tu-cuenta.gif" alt="Crear cuenta" size={84} />
-                    </div>
+                      value={login.password} onChange={(e) => setLogin((prev) => ({ ...prev, password: e.target.value }))}
+                      trailing={ojo(showLoginPassword, () => setShowLoginPassword((prev) => !prev))} />
+                  </Group>
+                  <div className="flex justify-end">
+                    <button type="button" className="min-h-[44px] px-1 text-[15px] font-medium text-ink"
+                      onClick={() => toast.message('Habla con el administrador para recuperar el acceso.')}>
+                      ¿Olvidaste tu contraseña?
+                    </button>
                   </div>
-
-                  <form onSubmit={handleRegister} className="space-y-3 lg:space-y-4">
-                    <div className="grid grid-cols-2 gap-3 lg:gap-4">
-                      <AuthField
-                        asset="/icons/dni-registro.gif"
-                        name="dni"
-                        value={register.dni}
-                        onChange={(value) => setRegister((prev) => ({ ...prev, dni: value.replace(/\D/g, '').slice(0, 12) }))}
-                        placeholder="DNI"
-                        autoComplete="off"
-                      />
-                      <AuthField
-                        asset="/icons/telefono-registro.gif"
-                        name="telefono"
-                        value={register.telefono}
-                        onChange={(value) => setRegister((prev) => ({ ...prev, telefono: value.replace(/\D/g, '').slice(0, 9) }))}
-                        placeholder="Celular"
-                        autoComplete="tel"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 lg:gap-4">
-                      <AuthField
-                        asset="/icons/apellido-paterno.gif"
-                        name="apPaterno"
-                        value={register.apPaterno}
-                        onChange={(value) => setRegister((prev) => ({ ...prev, apPaterno: value }))}
-                        placeholder="Apellido paterno"
-                        autoComplete="family-name"
-                      />
-                      <AuthField
-                        asset="/icons/apellido-materno.gif"
-                        name="apMaterno"
-                        value={register.apMaterno}
-                        onChange={(value) => setRegister((prev) => ({ ...prev, apMaterno: value }))}
-                        placeholder="Apellido materno"
-                        autoComplete="additional-name"
-                      />
-                    </div>
-
-                    <AuthField
-                      asset="/icons/personal.gif"
-                      name="nombres"
-                      value={register.nombres}
-                      onChange={(value) => setRegister((prev) => ({ ...prev, nombres: value }))}
-                      placeholder="Nombres completos"
-                      autoComplete="name"
-                    />
-                    <AuthField
-                      asset="/icons/correo-sesion.gif"
-                      name="email"
-                      value={register.email}
-                      onChange={(value) => setRegister((prev) => ({ ...prev, email: value }))}
-                      placeholder="Correo electrónico"
-                      type="email"
-                      autoComplete="email"
-                    />
-                    <AuthField
-                      asset="/icons/contrasena.gif"
-                      name="password"
-                      value={register.password}
-                      onChange={(value) => setRegister((prev) => ({ ...prev, password: value }))}
-                      placeholder="Crear contraseña"
+                  <PrimaryButton type="submit" loading={loading}>Entrar</PrimaryButton>
+                  <div className="flex-1 min-h-8" />
+                  <p className="text-center text-[15px] leading-5 text-muted">
+                    ¿Aún no tienes cuenta?{' '}
+                    <button type="button" onClick={() => irA('register')} className="min-h-[44px] font-semibold text-ink">Crear cuenta</button>
+                  </p>
+                </form>
+              ) : step === 1 ? (
+                <form onSubmit={(e) => { e.preventDefault(); continuarRegistro() }} className="flex-1 flex flex-col gap-2.5">
+                  <p className="px-4 text-[13px] leading-[18px] font-medium text-muted">Paso 1 de 2</p>
+                  <Group>
+                    <Field name="dni" placeholder="DNI" inputMode="numeric" autoComplete="off"
+                      value={register.dni} onChange={(e) => setRegister((prev) => ({ ...prev, dni: e.target.value.replace(/\D/g, '').slice(0, 12) }))} />
+                    <Field name="nombres" placeholder="Nombres completos" autoComplete="given-name"
+                      value={register.nombres} onChange={(e) => setRegister((prev) => ({ ...prev, nombres: e.target.value }))} />
+                    <Field name="apPaterno" placeholder="Apellido paterno" autoComplete="family-name"
+                      value={register.apPaterno} onChange={(e) => setRegister((prev) => ({ ...prev, apPaterno: e.target.value }))} />
+                    <Field name="apMaterno" placeholder="Apellido materno" autoComplete="additional-name"
+                      value={register.apMaterno} onChange={(e) => setRegister((prev) => ({ ...prev, apMaterno: e.target.value }))} />
+                    <Field name="telefono" placeholder="Celular" inputMode="tel" autoComplete="tel"
+                      value={register.telefono} onChange={(e) => setRegister((prev) => ({ ...prev, telefono: e.target.value.replace(/\D/g, '').slice(0, 9) }))} />
+                  </Group>
+                  <PrimaryButton type="submit" className="mt-3">Continuar</PrimaryButton>
+                  <div className="flex-1 min-h-8" />
+                  <p className="text-center text-[15px] leading-5 text-muted">
+                    ¿Ya tienes cuenta?{' '}
+                    <button type="button" onClick={() => irA('login')} className="min-h-[44px] font-semibold text-ink">Iniciar sesión</button>
+                  </p>
+                </form>
+              ) : (
+                <form onSubmit={handleRegister} className="flex-1 flex flex-col gap-2.5">
+                  <p className="px-4 text-[13px] leading-[18px] font-medium text-muted">Paso 2 de 2</p>
+                  <Group>
+                    <Field name="email" type="email" placeholder="Correo electrónico" autoComplete="email" autoCapitalize="none"
+                      value={register.email} onChange={(e) => setRegister((prev) => ({ ...prev, email: e.target.value }))} />
+                    <Field name="password" placeholder="Contraseña" autoComplete="new-password"
                       type={showRegisterPassword ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      trailing={
-                        <button
-                          type="button"
-                          onClick={() => setShowRegisterPassword((prev) => !prev)}
-                          className="text-slate-400 transition hover:text-slate-700"
-                        >
-                          {showRegisterPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                        </button>
-                      }
-                    />
-
-                    <SubmitButton loading={loading} text="Registrar cuenta" />
-                  </form>
-                </motion.div>
+                      value={register.password} onChange={(e) => setRegister((prev) => ({ ...prev, password: e.target.value }))}
+                      trailing={ojo(showRegisterPassword, () => setShowRegisterPassword((prev) => !prev))} />
+                  </Group>
+                  <p className="px-4 text-[13px] leading-[18px] text-muted">Mínimo 6 caracteres.</p>
+                  <PrimaryButton type="submit" loading={loading} className="mt-3">Crear cuenta</PrimaryButton>
+                  <SecondaryButton onClick={() => setStep(1)}>Atrás</SecondaryButton>
+                  <div className="flex-1 min-h-8" />
+                  <p className="text-center text-[15px] leading-5 text-muted">
+                    ¿Ya tienes cuenta?{' '}
+                    <button type="button" onClick={() => irA('login')} className="min-h-[44px] font-semibold text-ink">Iniciar sesión</button>
+                  </p>
+                </form>
               )}
-            </AnimatePresence>
-
-            <div className="mt-4 text-center text-[11px] text-slate-400 lg:hidden">© 2026 RUAG S.R. LTDA</div>
-          </div>
-        </section>
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
     </div>
   )
 }
@@ -560,105 +385,4 @@ function mapRegisterError(message: string | null) {
   }
   if (!raw) return 'Intenta nuevamente.'
   return raw
-}
-
-function GifBadge({ src, alt, size = 72 }: { src: string; alt: string; size?: number }) {
-  return (
-    <span
-      role="img"
-      aria-label={alt}
-      className="inline-flex shrink-0 items-center justify-center text-blue-600"
-      style={{ width: size, height: size }}
-    >
-      <AppIcon name={src} size={Math.round(size * 0.6)} strokeWidth={1.8} />
-    </span>
-  )
-}
-
-function FeatureRow({
-  asset,
-  title,
-  description,
-}: {
-  asset: string
-  title: string
-  description: string
-}) {
-  return (
-    <div className="group flex items-start gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5 backdrop-blur-sm transition hover:bg-white/[0.07]">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/90 shadow-[0_8px_24px_rgba(0,0,0,0.25)]">
-        <GifBadge src={asset} alt={title} size={32} />
-      </div>
-      <div className="min-w-0 flex-1 pt-0.5">
-        <div className="text-[14px] font-bold leading-tight text-white">{title}</div>
-        <div className="mt-0.5 text-[12.5px] leading-snug text-white/60">{description}</div>
-      </div>
-      <ArrowRight size={16} className="mt-2 shrink-0 text-white/30 transition group-hover:translate-x-0.5 group-hover:text-blue-200" />
-    </div>
-  )
-}
-
-function MetricCell({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="flex flex-col">
-      <div className="text-2xl font-black tracking-tight text-white">{value}</div>
-      <div className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-white/45">{label}</div>
-    </div>
-  )
-}
-
-function AuthField({
-  asset,
-  value,
-  onChange,
-  placeholder,
-  name,
-  type = 'text',
-  autoComplete,
-  trailing,
-}: {
-  asset: string
-  value: string
-  onChange: (value: string) => void
-  placeholder: string
-  name: string
-  type?: string
-  autoComplete?: string
-  trailing?: ReactNode
-}) {
-  return (
-    <div className="group flex items-center gap-2.5 rounded-[16px] border border-slate-200/90 bg-white px-3 py-2 shadow-[0_8px_20px_rgba(15,23,42,0.04)] transition focus-within:border-blue-400 focus-within:shadow-[0_0_0_4px_rgba(59,130,246,0.10)] lg:gap-3 lg:rounded-[18px] lg:px-4 lg:py-2.5">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-50 lg:h-10 lg:w-10 lg:rounded-2xl">
-        <GifBadge src={asset} alt={placeholder} size={22} />
-      </div>
-      <input
-        name={name}
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        autoComplete={autoComplete}
-        className="h-9 w-full bg-transparent text-[14px] font-medium text-slate-800 outline-none placeholder:text-slate-400 lg:h-11 lg:text-[15px]"
-      />
-      {trailing}
-    </div>
-  )
-}
-
-function SubmitButton({ loading, text }: { loading: boolean; text: string }) {
-  return (
-    <button
-      disabled={loading}
-      className="flex h-11 w-full items-center justify-center gap-2 rounded-[16px] bg-[#101b38] text-sm font-bold text-white shadow-[0_12px_28px_rgba(15,23,42,0.18)] transition hover:-translate-y-0.5 hover:bg-[#16244a] disabled:cursor-not-allowed disabled:opacity-70 lg:mt-2 lg:h-[52px] lg:rounded-[18px] lg:text-[15px]"
-    >
-      {loading ? (
-        <Loader2 size={18} className="animate-spin" />
-      ) : (
-        <>
-          <span>{text}</span>
-          <ArrowRight size={17} />
-        </>
-      )}
-    </button>
-  )
 }

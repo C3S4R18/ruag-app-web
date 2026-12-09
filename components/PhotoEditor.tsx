@@ -4,7 +4,8 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { motion } from 'framer-motion'
-import { RotateCw, RotateCcw, ZoomIn, ZoomOut, Move, Crop, RefreshCcw, Check, X } from 'lucide-react'
+import { RotateCw, RotateCcw, ZoomIn, ZoomOut, Move, RefreshCcw } from 'lucide-react'
+import { PrimaryButton, SecondaryButton } from '@/components/worker/ios'
 
 /* ────────────────────────────────────────────────────────────────────
  *  PhotoEditor — editor cuadrado de fotos con pan / zoom / rotate.
@@ -187,7 +188,7 @@ export default function PhotoEditor({
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerUp}
                 onWheel={onWheel}
-                className="relative mx-auto select-none overflow-hidden bg-slate-900 ring-1 ring-slate-200 rounded-2xl cursor-grab active:cursor-grabbing"
+                className="relative mx-auto select-none overflow-hidden bg-ink rounded-xl cursor-grab active:cursor-grabbing"
                 style={{ width: viewportSize, height: viewportSize, touchAction: 'none' }}
             >
                 {image && (
@@ -210,15 +211,15 @@ export default function PhotoEditor({
                 )}
 
                 {/* Overlay guía circular */}
-                <div className="absolute inset-4 rounded-full border-2 border-white/40 pointer-events-none" />
+                <div className="absolute inset-4 rounded-full border-2 border-white/50 pointer-events-none" />
                 {/* Cruz central */}
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <div className="w-px h-6 bg-white/35" />
                     <div className="absolute h-px w-6 bg-white/35" />
                 </div>
                 {/* Hint inferior */}
-                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white/70 bg-slate-900/40 backdrop-blur px-2.5 py-1 rounded-full pointer-events-none">
-                    <Move size={11} /> Arrastra
+                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap flex items-center gap-1.5 text-[12px] font-medium text-white bg-ink/55 px-2.5 py-1 rounded-full pointer-events-none">
+                    <Move size={12} /> Arrastra para encuadrar
                 </div>
             </div>
 
@@ -226,8 +227,9 @@ export default function PhotoEditor({
             <div className="mt-5 flex items-center gap-3">
                 <button
                     onClick={() => setScale((s) => Math.max(1, s * 0.9))}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
-                    title="Alejar"
+                    type="button"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-paper border border-mist text-ink"
+                    aria-label="Alejar"
                 >
                     <ZoomOut size={16} />
                 </button>
@@ -238,12 +240,13 @@ export default function PhotoEditor({
                     step={0.01}
                     value={scale}
                     onChange={(e) => setScale(parseFloat(e.target.value))}
-                    className="flex-1 accent-emerald-500"
+                    aria-label="Zoom" className="flex-1 accent-[#111418]"
                 />
                 <button
                     onClick={() => setScale((s) => Math.min(4, s * 1.1))}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
-                    title="Acercar"
+                    type="button"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-paper border border-mist text-ink"
+                    aria-label="Acercar"
                 >
                     <ZoomIn size={16} />
                 </button>
@@ -252,46 +255,34 @@ export default function PhotoEditor({
             {/* CONTROLES ROTACIÓN */}
             <div className="mt-3 grid grid-cols-3 gap-2">
                 <button
+                    type="button"
                     onClick={() => setRotation((r) => (r - 90 + 360) % 360)}
-                    className="py-2.5 flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-wider rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                    aria-label="Girar a la izquierda"
+                    className="h-11 flex items-center justify-center gap-1.5 text-[15px] font-semibold rounded-[12px] bg-paper border border-mist text-ink"
                 >
-                    <RotateCcw size={14} /> -90°
+                    <RotateCcw size={16} /> Girar
                 </button>
                 <button
+                    type="button"
                     onClick={reset}
-                    className="py-2.5 flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-wider rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                    className="h-11 flex items-center justify-center gap-1.5 text-[15px] font-semibold rounded-[12px] bg-paper border border-mist text-ink"
                 >
-                    <RefreshCcw size={14} /> Reset
+                    <RefreshCcw size={16} /> Restablecer
                 </button>
                 <button
+                    type="button"
                     onClick={() => setRotation((r) => (r + 90) % 360)}
-                    className="py-2.5 flex items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-wider rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                    aria-label="Girar a la derecha"
+                    className="h-11 flex items-center justify-center gap-1.5 text-[15px] font-semibold rounded-[12px] bg-paper border border-mist text-ink"
                 >
-                    <RotateCw size={14} /> +90°
+                    <RotateCw size={16} /> Girar
                 </button>
             </div>
 
             {/* ACCIONES */}
-            <div className="mt-5 grid grid-cols-2 gap-2">
-                <button
-                    onClick={onCancel}
-                    className="py-3 flex items-center justify-center gap-2 text-[12px] font-bold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 transition"
-                >
-                    <X size={14} /> Cancelar
-                </button>
-                <button
-                    onClick={handleDone}
-                    disabled={working || !image}
-                    className="py-3 flex items-center justify-center gap-2 text-[12px] font-bold rounded-xl bg-emerald-500 text-white shadow-lg shadow-emerald-500/30 hover:-translate-y-0.5 transition disabled:opacity-60"
-                >
-                    {working ? (
-                        <>Procesando…</>
-                    ) : (
-                        <>
-                            <Crop size={14} /> Aplicar recorte
-                        </>
-                    )}
-                </button>
+            <div className="mt-5 space-y-3">
+                <PrimaryButton onClick={handleDone} disabled={!image} loading={working}>Usar este encuadre</PrimaryButton>
+                <SecondaryButton onClick={onCancel}>Elegir otra</SecondaryButton>
             </div>
         </motion.div>
     )

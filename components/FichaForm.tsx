@@ -9,24 +9,17 @@ import { motion, AnimatePresence } from 'framer-motion'
 import SignatureCanvas from 'react-signature-canvas'
 import jsPDF from 'jspdf'
 import { 
-  User, CheckCircle, ChevronRight, ChevronLeft,
-  Camera, Loader2, HeartPulse, GraduationCap, Wallet,
-  HardHat, ShieldCheck, PenTool, Eraser, Users, FileBadge, Plus, Trash2, Lock, Hammer, FileText, Download, Image as ImageIcon, UploadCloud, RefreshCw, X, Calendar, Eye, RotateCw, Wand2, ArrowRight, PlayCircle,
-  CloudOff, Clock, ExternalLink, FileWarning
+  User, CheckCircle, ChevronRight,
+  Camera, Loader2, GraduationCap,
+  HardHat, ShieldCheck, PenTool, Eraser, Users, FileBadge, Plus, Trash2, Lock, FileText, Download, Image as ImageIcon, UploadCloud, RefreshCw, X, Calendar, Eye, RotateCw, Wand2, ArrowRight,
+  CloudOff, Clock, ExternalLink, FileWarning, Check
 } from 'lucide-react'
 import Link from 'next/link'
 import DocumentPreviewModal from './DocumentPreviewModal'
-import AnimatedIcon, { type AnimatedIconKey } from './AnimatedIcon'
 import ObraSelect from './ObraSelect'
+import { getExpiryInfo, antecedentesNombre, formatDate, type ExpiryInfo } from '@/utils/docExpiry'
+import { EASE_IOS, Group, ProgressBar, PrimaryButton, Row, SecondaryButton, SectionLabel, Segmented } from '@/components/worker/ios'
 
-// --- ESTRUCTURA DE PASOS ---
-const STEPS: Array<{ id: number, title: string, icon: any, animatedIcon: AnimatedIconKey }> = [
-  { id: 1, title: 'Personal', icon: <User size={18} />, animatedIcon: 'personal' },
-  { id: 2, title: 'Familia', icon: <Users size={18} />, animatedIcon: 'familia' },
-  { id: 3, title: 'Laboral', icon: <HardHat size={18} />, animatedIcon: 'laboral' },
-  { id: 4, title: 'Documentos', icon: <FileBadge size={18} />, animatedIcon: 'docs' },
-  { id: 5, title: 'Firma', icon: <PenTool size={18} />, animatedIcon: 'firma' },
-]
 
 function parseDocumentUrls(value?: string | null) {
   const raw = value?.trim() || ''
@@ -353,9 +346,9 @@ export default function FichaForm() {
         // Staff (oficina) no tiene documentos obligatorios.
         if (!isStaff) {
             const missing: string[] = []
-            if (!formData.doc_dni_trabajador) missing.push("DNI (Frontal y Reverso)")
-            if (!formData.doc_certiadulto) missing.push("Certiadulto (Antecedentes)")
-            if (!formData.doc_carnet_retcc) missing.push("Carnet RETCC")
+            if (!formData.doc_dni_trabajador) missing.push("DNI por ambos lados")
+            if (!formData.doc_certiadulto) missing.push("antecedentes o CUL")
+            if (!formData.doc_carnet_retcc) missing.push("carnet RETCC")
             if (missing.length) {
                 toast.error(`Falta subir: ${missing.join(", ")}.`)
                 return false
@@ -365,6 +358,9 @@ export default function FichaForm() {
 
     return true
   }
+
+  // Cada paso empieza arriba, como una pantalla nueva.
+  useEffect(() => { document.querySelector('main')?.scrollTo({ top: 0 }) }, [currentStep])
 
   const handleNextStep = () => {
       if (validateCurrentStep()) {
@@ -583,180 +579,127 @@ export default function FichaForm() {
     setSending(false)
   }
 
-  if (isLoadingData) return <div className="h-screen flex items-center justify-center bg-slate-50"><Loader2 className="animate-spin text-slate-800" size={40}/></div>
+  if (isLoadingData) return <div className="py-24 flex justify-center" aria-label="Cargando"><Loader2 className="animate-spin text-muted" size={28}/></div>
 
-  // --- VISTA LECTURA (COMPLETA Y HABILITADA PARA SSOMA) ---
+  // --- VISTA LECTURA: ficha cerrada, igual que la app ---
   if (isCompleted) {
+    const tc = (t?: string | null) => (t || '').trim().toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase())
+    const fullName = tc([formData.nombres, formData.apellido_paterno, formData.apellido_materno].filter(Boolean).join(' '))
+    const iniciales = [formData.nombres, formData.apellido_paterno].map((x: string) => (x || '').trim().charAt(0)).join('').toUpperCase()
+    const principales = [
+        { label: 'DNI', url: formData.doc_dni_trabajador, vence: getExpiryInfo(formData.dni_fecha_vencimiento, 'dni') },
+        { label: antecedentesNombre(formData.antecedentes_tipo), url: formData.doc_certiadulto, vence: getExpiryInfo(formData.antecedentes_fecha_vencimiento, 'antecedentes') },
+        { label: 'Carnet RETCC', url: formData.doc_carnet_retcc, vence: getExpiryInfo(formData.fecha_vencimiento_retcc, 'retcc') },
+    ]
+    const opcionales = [
+        { label: 'Antecedentes policiales', url: formData.doc_policiales },
+        { label: 'Antecedentes penales', url: formData.doc_penales },
+        { label: 'Acta de matrimonio', url: formData.doc_esposa_matrimonio },
+        { label: 'DNI del cónyuge', url: formData.doc_esposa_dni },
+        { label: 'Partida de nacimiento de los hijos', url: formData.doc_hijos_nacimiento },
+        { label: 'DNI de los hijos', url: formData.doc_hijos_dni },
+        { label: 'Constancia de estudios de los hijos', url: formData.doc_hijos_estudios },
+    ]
+    // Mismas reglas que la app: DNI, antecedentes/CUL y RETCC son obligatorios salvo para staff;
+    // el resto solo se lista si se subió.
+    const obligatorios = isStaff ? [] : principales
+    const subidos = [...principales, ...opcionales].filter((d) => parseDocumentUrls(d.url).length > 0)
+    const faltan = obligatorios.filter((d) => parseDocumentUrls(d.url).length === 0)
+    const listos = obligatorios.length - faltan.length
+    const firmaLista = !!formData.url_firma
+    const esposa = formData.esposa_datos || {}
+    const hijos = formData.hijos_datos || []
+
     return (
-        <div className="min-h-screen bg-slate-100 py-10 px-4 flex justify-center pb-20">
-            <motion.div initial={{opacity:0, y:20}} animate={{opacity:1, y:0}} className="bg-white max-w-4xl w-full rounded-3xl shadow-xl overflow-hidden border border-slate-200">
-                
-                {/* HEADER DE FICHA COMPLETADA */}
-                <div className="bg-slate-900 p-8 text-center relative overflow-hidden">
-                    <div className="relative z-10 flex flex-col items-center gap-4">
-                        <div className="bg-white/10 p-4 rounded-full border border-white/20"><Hammer size={40} className="text-white" /></div>
-                        <div>
-                            <h2 className="text-2xl font-bold text-white mb-2">¡Ficha de Datos Validada!</h2>
-                            <p className="text-slate-300 max-w-lg mx-auto text-sm leading-relaxed">Tus datos personales han sido registrados correctamente.</p>
-                        </div>
-                        <div className="mt-2 px-4 py-1.5 bg-emerald-500/20 text-emerald-300 rounded-full border border-emerald-500/30 text-xs font-bold tracking-wider">PASO 1 COMPLETADO</div>
+        <div className="pb-6">
+            <div className="flex items-center justify-between gap-3 pt-1 pb-2">
+                <h1 className="text-[34px] leading-[41px] font-semibold tracking-[-0.4px] text-ink">Mi ficha</h1>
+                <span className="h-7 px-3 rounded-full bg-mint-soft text-mint-deep text-[13px] font-semibold flex items-center">Cerrada</span>
+            </div>
+
+            <div className="mt-2 rounded-xl bg-paper p-4">
+                <div className="flex items-center gap-3.5">
+                    <span className="w-12 h-12 shrink-0 rounded-full bg-graphite text-white text-[17px] font-semibold flex items-center justify-center">{iniciales || 'R'}</span>
+                    <div className="min-w-0">
+                        <p className="text-[20px] leading-[25px] font-semibold text-ink line-clamp-2">{fullName || 'Trabajador'}</p>
+                        <p className="text-[15px] leading-5 text-muted">{tc(formData.cargo) || 'Trabajador'}</p>
                     </div>
                 </div>
-
-                {/* --- MÓDULO DE INDUCCIÓN SSOMA (oculto hasta que se habilite) --- */}
-                {MOSTRAR_INDUCCION && (
-                <div className="p-8 border-b border-slate-100 bg-blue-50/50">
-                    <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                        <ShieldCheck className="text-blue-600"/> Inducción de Seguridad (Obligatorio)
-                    </h3>
-                    
-                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center gap-6">
-                        <div className={`w-16 h-16 rounded-full flex items-center justify-center shrink-0 ${induccionState.ssomaCompleted ? 'bg-emerald-100 text-emerald-600' : 'bg-blue-100 text-blue-600 animate-pulse'}`}>
-                            {induccionState.ssomaCompleted ? <CheckCircle size={32}/> : <PlayCircle size={32}/>}
-                        </div>
-                        <div className="flex-1">
-                            <h4 className="font-bold text-slate-800 mb-1">
-                                {induccionState.ssomaCompleted ? "Inducción Aprobada" : "Video de Inducción SSOMA"}
-                            </h4>
-                            <p className="text-sm text-slate-500 leading-relaxed mb-2">
-                                {induccionState.ssomaCompleted 
-                                    ? `¡Felicitaciones! Has aprobado el examen con nota ${induccionState.examenNota}/20.`
-                                    : "Para ingresar a obra, debes completar la inducción virtual. Este video dura 13:12 min y no se puede adelantar."
-                                }
-                            </p>
-                            <div className="flex gap-2">
-                                {induccionState.ssomaCompleted ? (
-                                    <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-1 rounded border border-emerald-200">HABILITADO</span>
-                                ) : (
-                                    <>
-                                        <span className="text-[10px] font-bold bg-amber-100 text-amber-700 px-2 py-1 rounded border border-amber-200">PENDIENTE</span>
-                                        {induccionState.videoProgress > 0 && <span className="text-[10px] font-bold bg-blue-100 text-blue-700 px-2 py-1 rounded border border-blue-200">PROGRESO: {induccionState.videoProgress}%</span>}
-                                    </>
-                                )}
-                            </div>
-                        </div>
-                        
-                        {!induccionState.ssomaCompleted && (
-                            <Link href="/induccion">
-                                <button className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg shadow-blue-600/30 transition-all active:scale-95 flex items-center gap-2">
-                                    {induccionState.videoProgress > 0 ? "CONTINUAR" : "INICIAR"} INDUCCIÓN <ArrowRight size={18}/>
-                                </button>
-                            </Link>
-                        )}
-                        
-                        {induccionState.ssomaCompleted && (
-                            <button disabled className="px-6 py-3 bg-emerald-600 text-white font-bold rounded-xl shadow-none opacity-80 cursor-default flex items-center gap-2">
-                                <CheckCircle size={18}/> COMPLETADO
-                            </button>
-                        )}
-                    </div>
+                <div className="mt-4 pt-4 border-t-[0.5px] border-mist">
+                    <p className="text-[17px] leading-[22px] font-semibold text-ink">Ficha enviada</p>
+                    <p className="mt-0.5 text-[15px] leading-5 text-muted">Tus datos ya no se editan desde la app. Si algo cambió, avísale al administrador por el chat.</p>
                 </div>
-                )}
-
-                {/* RESUMEN DE DATOS */}
-                <div className="p-8 bg-slate-50/50">
-                    <div className="flex items-center gap-2 mb-6 text-slate-400 font-bold uppercase text-xs tracking-widest border-b pb-2"><FileText size={14}/> Resumen de Datos Registrados</div>
-                    <div className="space-y-8 opacity-75 grayscale hover:grayscale-0 transition-all duration-500">
-                        {/* 1. PERSONAL */}
-                        <SectionRead title="1. Datos Personales" icon={<User size={16}/>}>
-                            <GridRead>
-                                <FieldRead label="Apellidos y Nombres" val={`${formData.apellido_paterno} ${formData.apellido_materno}, ${formData.nombres}`} full />
-                                <FieldRead label={formData.tipo_documento === 'CE' ? 'Carnet Extranjería' : 'DNI'} val={formData.dni} highlight />
-                                <FieldRead label="Fecha Nacimiento" val={formData.fecha_nacimiento} />
-                                <FieldRead label="Celular" val={formData.celular} />
-                                <FieldRead label="Correo" val={formData.correo} />
-                                <FieldRead label="Dirección" val={formData.direccion} full />
-                                <FieldRead label="Distrito/Prov/Dep" val={`${formData.distrito} - ${formData.provincia} - ${formData.departamento}`} full />
-                            </GridRead>
-                        </SectionRead>
-
-                        {/* 2. FAMILIA (SI EXISTE) */}
-                        <SectionRead title="2. Datos Familiares" icon={<Users size={16}/>}>
-                            {formData.esposa_datos.nombres ? (
-                                <div className="mb-4 pb-4 border-b border-slate-100">
-                                    <h5 className="font-bold text-xs text-slate-500 mb-2">ESPOSA / CONVIVIENTE</h5>
-                                    <GridRead>
-                                        <FieldRead label="Nombre Completo" val={`${formData.esposa_datos.nombres} ${formData.esposa_datos.paterno} ${formData.esposa_datos.materno}`} full/>
-                                        <FieldRead label="DNI" val={formData.esposa_datos.dni}/>
-                                    </GridRead>
-                                </div>
-                            ) : <p className="text-sm text-slate-400 italic">Sin cónyuge registrado</p>}
-                            
-                            {formData.hijos_datos.length > 0 ? (
-                                <div>
-                                    <h5 className="font-bold text-xs text-slate-500 mb-2">HIJOS ({formData.hijos_datos.length})</h5>
-                                    {formData.hijos_datos.map((h:any, i:number) => (
-                                        <div key={i} className="mb-2 p-3 bg-slate-50 rounded-lg text-sm border border-slate-200">
-                                            <span className="font-bold text-slate-800">{h.nombres} {h.paterno} {h.materno}</span> 
-                                            <span className="text-slate-500 text-xs ml-2"> (Nac: {h.fecha_nacimiento || 'No registrada'})</span>
-                                        </div>
-                                    ))}
-                                </div>
-                            ) : <p className="text-sm text-slate-400 italic">Sin hijos registrados</p>}
-                        </SectionRead>
-
-                        {/* 3. BANCARIOS */}
-                        <SectionRead title="3. Datos Bancarios" icon={<Wallet size={16}/>}>
-                            <GridRead>
-                                <FieldRead label="Banco" val={formData.banco} />
-                                <FieldRead label="N° Cuenta" val={formData.cuenta_ahorros} highlight />
-                                <FieldRead label="CCI" val={formData.cci} />
-                                <FieldRead label="AFP/ONP" val={`${formData.sistema_pension} ${formData.afp_nombre ? '- ' + formData.afp_nombre : ''}`} />
-                                <FieldRead label="CUSPP" val={formData.cuspp} />
-                            </GridRead>
-                        </SectionRead>
-
-                        {/* 4. LABORAL */}
-                        <SectionRead title="4. Información Laboral" icon={<HardHat size={16}/>}>
-                            <GridRead>
-                                <FieldRead label="Cargo" val={formData.cargo} highlight />
-                                <FieldRead label="Categoría" val={formData.categoria} />
-                                <FieldRead label="Obra" val={formData.nombre_obra} highlight />
-                                <FieldRead label="Fecha Ingreso" val={formData.fecha_ingreso} />
-                                <FieldRead label="Nivel Educativo" val={formData.nivel_educativo} />
-                                <FieldRead label="Carrera/Oficio" val={formData.carrera} />
-                                <FieldRead label="Institución" val={formData.centro_formacion} />
-                            </GridRead>
-                        </SectionRead>
-
-                         {/* 5. EMERGENCIA */}
-                         <SectionRead title="5. Contacto Emergencia" icon={<HeartPulse size={16}/>}>
-                            <GridRead>
-                                <FieldRead label="Nombre" val={formData.emergencia_nombre} />
-                                <FieldRead label="Parentesco" val={formData.emergencia_parentesco} />
-                                <FieldRead label="Teléfono" val={formData.emergencia_telefono} highlight />
-                            </GridRead>
-                        </SectionRead>
-
-                        {/* 6. DOCUMENTOS DEL TRABAJADOR */}
-                        <SectionRead title="6. Documentos del Trabajador" icon={<FileBadge size={16}/>}>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                                <DocSlot label="DNI (Frontal y Reverso)" url={formData.doc_dni_trabajador} />
-                                <DocSlot label="Certiadulto (Antecedentes)" url={formData.doc_certiadulto} />
-                                {!isStaff && <DocSlot label="Carnet RETCC" url={formData.doc_carnet_retcc} />}
-                                <DocSlot label="Antecedentes Policiales" url={formData.doc_policiales} />
-                                <DocSlot label="Antecedentes Penales" url={formData.doc_penales} />
-                            </div>
-                        </SectionRead>
-
-                        {/* 7. DOCUMENTOS FAMILIARES (siempre se listan, aunque estén vacíos) */}
-                        <SectionRead title="7. Documentos Familiares" icon={<Users size={16}/>}>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                                <DocSlot label="Acta de Matrimonio" url={formData.doc_esposa_matrimonio} optional />
-                                <DocSlot label="DNI Esposa" url={formData.doc_esposa_dni} optional />
-                                <DocSlot label="Partida Nacimiento Hijos" url={formData.doc_hijos_nacimiento} optional />
-                                <DocSlot label="DNI Hijos" url={formData.doc_hijos_dni} optional />
-                                <DocSlot label="Constancia de Estudios Hijos" url={formData.doc_hijos_estudios} optional />
-                            </div>
-                        </SectionRead>
-
-                        <div className="pt-8 border-t border-slate-200 text-center">
-                            <p className="text-xs font-bold text-slate-400 uppercase mb-4">Firma Digital Registrada</p>
-                            {formData.url_firma && <img src={formData.url_firma} className="h-24 mx-auto object-contain border border-dashed border-slate-300 bg-white p-2 rounded-lg" />}
-                        </div>
-                    </div>
+                <div className="mt-4 flex justify-between text-[13px] font-medium text-muted tnum">
+                    <span>{obligatorios.length ? 'Documentos obligatorios' : 'Documentos subidos'}</span>
+                    <span>{obligatorios.length ? `${listos} de ${obligatorios.length}` : subidos.length}</span>
                 </div>
-            </motion.div>
+                {obligatorios.length > 0 && <ProgressBar value={(listos / obligatorios.length) * 100} className="mt-2" />}
+                <span className={`mt-4 inline-flex h-7 px-3 rounded-full text-[13px] font-semibold items-center ${firmaLista ? 'bg-mint-soft text-mint-deep' : 'bg-amber-soft text-amber-ink'}`}>
+                    {firmaLista ? 'Firma registrada' : 'Firma pendiente'}
+                </span>
+            </div>
+
+            {/* --- MÓDULO DE INDUCCIÓN SSOMA (oculto hasta que se habilite) --- */}
+            {MOSTRAR_INDUCCION && (
+                <div className="mt-5 rounded-xl bg-paper p-4 flex items-center gap-3">
+                    <ShieldCheck size={20} className="text-ink shrink-0" />
+                    <div className="flex-1 min-w-0">
+                        <p className="text-[17px] font-semibold text-ink">{induccionState.ssomaCompleted ? 'Inducción aprobada' : 'Inducción de seguridad'}</p>
+                        <p className="text-[13px] text-muted">{induccionState.ssomaCompleted ? `Nota ${induccionState.examenNota}/20` : 'Video de 13 min y examen.'}</p>
+                    </div>
+                    {!induccionState.ssomaCompleted && <Link href="/induccion" className="h-8 px-3.5 rounded-full bg-ink text-white text-[15px] font-semibold flex items-center">Iniciar</Link>}
+                </div>
+            )}
+
+            <SectionLabel>Datos personales</SectionLabel>
+            <Group>
+                <ReadRow label="Nombre completo" value={fullName} />
+                <ReadRow label={formData.tipo_documento === 'CE' ? 'Carnet de extranjería' : 'DNI'} value={formData.dni} />
+                <ReadRow label="Celular" value={formData.celular} />
+                <ReadRow label="Dirección" value={formData.direccion} />
+                <ReadRow label="Distrito" value={[formData.distrito, formData.provincia, formData.departamento].filter(Boolean).map(tc).join(', ')} />
+                <ReadRow label="Fecha de nacimiento" value={formData.fecha_nacimiento} />
+            </Group>
+
+            <SectionLabel>Familia y contacto</SectionLabel>
+            <Group>
+                <ReadRow label="Esposa/o o cónyuge" value={esposa.nombres ? tc(`${esposa.nombres} ${esposa.paterno || ''} ${esposa.materno || ''}`) : 'No registrado'} />
+                <ReadRow label="Hijos" value={hijos.length
+                    ? hijos.map((h: any) => `${tc(`${h.nombres} ${h.paterno || ''} ${h.materno || ''}`)} · ${h.fecha_nacimiento || 'sin fecha'}`).join('\n')
+                    : 'Sin hijos registrados'} />
+                <ReadRow label="Contacto de emergencia" value={[tc(formData.emergencia_nombre), tc(formData.emergencia_parentesco)].filter(Boolean).join(' · ')} />
+                <ReadRow label="Teléfono de emergencia" value={formData.emergencia_telefono} />
+            </Group>
+
+            <SectionLabel>Información laboral</SectionLabel>
+            <Group>
+                <ReadRow label="Cargo" value={tc(formData.cargo)} />
+                <ReadRow label="Obra o proyecto" value={formData.nombre_obra} />
+                <ReadRow label="Fecha de ingreso" value={formData.fecha_ingreso} />
+                <ReadRow label="Régimen de pensiones" value={[formData.sistema_pension, formData.afp_nombre].filter(Boolean).join(' · ')} />
+            </Group>
+
+            <SectionLabel>Documentos</SectionLabel>
+            {subidos.length === 0 && faltan.length === 0 ? (
+                <p className="px-4 text-[15px] leading-5 text-muted">Aún no subiste documentos.</p>
+            ) : (
+                <>
+                    {subidos.length > 0 && <Group>{subidos.map((d) => <DocRow key={d.label} {...d} />)}</Group>}
+                    {faltan.length > 0 && (
+                        <>
+                            <SectionLabel className={subidos.length ? 'mt-4' : 'mt-0'}>Obligatorios pendientes</SectionLabel>
+                            <Group>{faltan.map((d) => <DocRow key={d.label} {...d} />)}</Group>
+                        </>
+                    )}
+                </>
+            )}
+
+            <SectionLabel>Firma</SectionLabel>
+            <div className="rounded-xl bg-paper p-3">
+                {firmaLista
+                    ? <img src={formData.url_firma} alt="Firma del trabajador" className="h-[120px] w-full object-contain rounded-lg bg-bone" />
+                    : <p className="px-1 py-2 text-[15px] text-coral">Firma no registrada</p>}
+            </div>
         </div>
     )
   }
@@ -765,186 +708,81 @@ export default function FichaForm() {
 
   // --- WIZARD EDITABLE ---
   return (
-    <div className="min-h-screen relative py-6 px-4 font-sans pb-32">
-      <div className="absolute inset-0 -z-10 bg-gradient-to-br from-slate-100 via-slate-50 to-emerald-50/40" />
-      <div className="absolute inset-0 -z-10 pointer-events-none" style={{
-          backgroundImage: 'radial-gradient(900px 500px at 90% -10%, rgba(16,185,129,0.10), transparent 60%), radial-gradient(700px 400px at -10% 110%, rgba(100,116,139,0.10), transparent 60%)'
-      }} />
-      <div className="max-w-4xl mx-auto">
+    <div className="pb-28">
+        <div className="pt-1 pb-3">
+            <p className="text-[13px] leading-[18px] font-medium text-muted tnum">Paso {currentStep} de 5</p>
+            <h1 className="text-[28px] leading-[34px] font-semibold tracking-[-0.3px] text-ink">
+                {['Datos personales', 'Familia', 'Información laboral', 'Documentos', 'Firma'][currentStep - 1]}
+            </h1>
+            <ProgressBar value={(currentStep / 5) * 100} className="mt-3" />
+        </div>
 
-        {/* Header de Pasos — glass crimson */}
-        <motion.div
-            initial={{ y: -20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-            className="bg-white/70 backdrop-blur-xl rounded-3xl p-5 shadow-lg shadow-slate-900/10 border border-white/60 ring-1 ring-white/60 mb-6 sticky top-2 z-20"
-        >
-            <div className="flex justify-between items-center mb-3">
-                <div className="flex items-center gap-2">
-                    <span className="bg-gradient-to-br from-emerald-600 to-emerald-700 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-[0.2em] ring-1 ring-white/40">
-                        Paso {currentStep}/5
-                    </span>
-                    <span className="text-sm font-extrabold text-stone-900 hidden sm:inline tracking-tight">
-                        {STEPS.find(s => s.id === currentStep)?.title}
-                    </span>
-                </div>
-                <motion.span
-                    key={currentStep}
-                    initial={{ scale: 0.6, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: 'spring', stiffness: 400, damping: 18 }}
-                    className="text-[11px] font-extrabold text-emerald-700 bg-white/70 backdrop-blur ring-1 ring-emerald-200 border border-white/60 px-3 py-1 rounded-full"
-                >
-                    {Math.round((currentStep / 5) * 100)}% Completado
-                </motion.span>
-            </div>
-            <div className="relative w-full bg-stone-200/70 rounded-full h-2 overflow-hidden">
-                <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${(currentStep / 5) * 100}%` }}
-                    className="absolute inset-y-0 left-0 bg-gradient-to-r from-emerald-400 via-emerald-500 to-emerald-700 rounded-full"
-                    transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-                />
-                {/* Brillo sutil deslizándose */}
-                <motion.div
-                    className="absolute inset-y-0 w-12 bg-gradient-to-r from-transparent via-white/70 to-transparent"
-                    animate={{ x: ['-3rem', `calc(${(currentStep / 5) * 100}% + 3rem)`] }}
-                    transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-                />
-            </div>
-            <div className="flex justify-between mt-5 px-1">
-                {STEPS.map((step) => {
-                    const isCurrent = currentStep === step.id
-                    const isDone = currentStep > step.id
-                    return (
-                        <motion.button
-                            key={step.id}
-                            type="button"
-                            onClick={() => { if (isDone) setCurrentStep(step.id) }}
-                            whileHover={isDone ? { y: -2 } : {}}
-                            whileTap={isDone ? { scale: 0.95 } : {}}
-                            className={`flex flex-col items-center gap-1.5 ${isDone ? 'cursor-pointer' : ''}`}
-                        >
-                            <motion.div
-                                animate={isCurrent ? { scale: [1, 1.08, 1] } : { scale: 1 }}
-                                transition={isCurrent ? { duration: 1.6, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.2 }}
-                                className={`relative w-11 h-11 rounded-full flex items-center justify-center transition-all backdrop-blur ${
-                                    isCurrent ? 'bg-white/80 ring-2 ring-emerald-500 shadow-lg shadow-emerald-500/25 border border-white/60' :
-                                    isDone ? 'bg-white/70 ring-1 ring-emerald-200 border border-white/50' :
-                                    'bg-stone-100/60 ring-1 ring-stone-200/60 grayscale opacity-50'
-                                }`}
-                            >
-                                {isDone ? (
-                                    <motion.div
-                                        key={`done-${step.id}`}
-                                        initial={{ scale: 0, rotate: -90 }}
-                                        animate={{ scale: 1, rotate: 0 }}
-                                        transition={{ type: 'spring', stiffness: 380, damping: 16 }}
-                                    >
-                                        <AnimatedIcon name="check" size={30} bounceOnMount={false} />
-                                    </motion.div>
-                                ) : (
-                                    <AnimatedIcon name={step.animatedIcon} size={28} bounceOnMount={false} />
-                                )}
-                                {isCurrent && (
-                                    <motion.span
-                                        className="absolute inset-0 rounded-full ring-2 ring-emerald-500/40 pointer-events-none"
-                                        animate={{ scale: [1, 1.45], opacity: [0.55, 0] }}
-                                        transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut' }}
-                                    />
-                                )}
-                            </motion.div>
-                            <span className={`text-[10px] font-bold hidden sm:block tracking-tight ${
-                                isCurrent ? 'text-stone-900' : isDone ? 'text-emerald-700' : 'text-stone-400'
-                            }`}>{step.title}</span>
-                        </motion.button>
-                    )
-                })}
-            </div>
-        </motion.div>
-
-        <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-xl shadow-slate-900/10 border border-white/60 ring-1 ring-white/60 overflow-hidden p-6 md:p-10 min-h-[500px] relative">
+        <div className="rounded-xl bg-paper p-4 md:p-6 relative">
              <AnimatePresence mode='wait'>
                 {currentStep === 1 && <StepWrapper key="1">
-                    <SectionTitle title="Información Personal" animatedIcon="personal" />
+                    <SectionTitle title="Información personal" animatedIcon="personal" />
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
-                        <Input label="Apellido Paterno" name="apellido_paterno" val={formData.apellido_paterno} set={handleChange} required readOnly={!!formData.apellido_paterno} />
-                        <Input label="Apellido Materno" name="apellido_materno" val={formData.apellido_materno} set={handleChange} required readOnly={!!formData.apellido_materno} />
+                        <Input label="Apellido paterno" name="apellido_paterno" val={formData.apellido_paterno} set={handleChange} required readOnly={!!formData.apellido_paterno} />
+                        <Input label="Apellido materno" name="apellido_materno" val={formData.apellido_materno} set={handleChange} required readOnly={!!formData.apellido_materno} />
                         <Input label="Nombres" name="nombres" val={formData.nombres} set={handleChange} required readOnly={!!formData.nombres} />
-                        <Input label="Fecha Nacimiento" type="date" name="fecha_nacimiento" val={formData.fecha_nacimiento} set={handleChange} required readOnly={!!formData.fecha_nacimiento} />
+                        <Input label="Fecha de nacimiento" type="date" name="fecha_nacimiento" val={formData.fecha_nacimiento} set={handleChange} required readOnly={!!formData.fecha_nacimiento} />
                         {/* --- TIPO DE DOCUMENTO (PERUANO / EXTRANJERO) --- */}
-                        <div className="flex flex-col gap-1.5">
-                            <label className="text-xs font-bold text-slate-500 uppercase tracking-widest">Tipo de Documento</label>
-                            <div className="flex gap-2">
-                                <button type="button" onClick={() => handleChange({ target: { name: 'tipo_documento', value: 'DNI' } })}
-                                    className={`flex-1 py-2.5 rounded-xl text-sm font-bold border transition-all ${formData.tipo_documento !== 'CE' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 border-slate-200 hover:border-slate-400'}`}>
-                                    DNI
-                                </button>
-                                <button type="button" onClick={() => handleChange({ target: { name: 'tipo_documento', value: 'CE' } })}
-                                    className={`flex-1 py-2.5 rounded-xl text-sm font-bold border transition-all ${formData.tipo_documento === 'CE' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 border-slate-200 hover:border-slate-400'}`}>
-                                    Carnet Extranjería
-                                </button>
-                            </div>
+                        <div className="flex flex-col">
+                            <span className="text-[13px] leading-[18px] font-medium text-muted mb-1.5 pl-1">Tipo de documento</span>
+                            <Segmented label="Tipo de documento" options={['DNI', 'Carnet de extranjería']} value={formData.tipo_documento === 'CE' ? 1 : 0}
+                                onChange={(i) => handleChange({ target: { name: 'tipo_documento', value: i === 1 ? 'CE' : 'DNI' } })} />
                         </div>
-                        <Input label={formData.tipo_documento === 'CE' ? 'N° Carnet de Extranjería' : 'DNI'} name="dni" val={formData.dni} set={handleChange} required />
+                        <Input label={formData.tipo_documento === 'CE' ? 'N° de carnet de extranjería' : 'DNI'} name="dni" val={formData.dni} set={handleChange} required />
                         <Input label="Dirección" name="direccion" val={formData.direccion} set={handleChange} required />
                         <Input label="Distrito" name="distrito" val={formData.distrito} set={handleChange} required />
                         <Input label="Provincia" name="provincia" val={formData.provincia} set={handleChange} required />
                         <Input label="Departamento" name="departamento" val={formData.departamento} set={handleChange} required />
-                        <Input label="Correo Electrónico" name="correo" val={formData.correo} set={handleChange} />
+                        <Input label="Correo electrónico" name="correo" val={formData.correo} set={handleChange} />
                         <Input label="Celular" name="celular" val={formData.celular} set={handleChange} />
                     </div>
-                    <SectionTitle title="Datos Bancarios" animatedIcon="datosBancarios" />
+                    <SectionTitle title="Datos bancarios" animatedIcon="datosBancarios" />
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                         <div className="md:col-span-1"><Select label="Banco" name="banco" val={formData.banco} set={handleChange} options={['Interbank', 'BBVA', 'BCP', 'Scotiabank', 'Banco de la Nación']} required /></div>
-                        <Input label="N° Cuenta" name="cuenta_ahorros" val={formData.cuenta_ahorros} set={handleChange} required />
+                        <Input label="N° de cuenta" name="cuenta_ahorros" val={formData.cuenta_ahorros} set={handleChange} required />
                         <Input label="CCI (20 dígitos)" name="cci" val={formData.cci} set={handleChange} />
-                        <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-5 pt-4 border-t border-slate-100">
+                        <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-5 pt-4 border-t-[0.5px] border-mist">
                             <div className="flex gap-4 items-center h-full pt-4"><Radio label="ONP" name="sistema_pension" val="ONP" current={formData.sistema_pension} set={handleChange} /><Radio label="AFP" name="sistema_pension" val="AFP" current={formData.sistema_pension} set={handleChange} /></div>
-                            {formData.sistema_pension === 'AFP' && <Input label="Nombre AFP" name="afp_nombre" val={formData.afp_nombre} set={handleChange} />}
+                            {formData.sistema_pension === 'AFP' && <Input label="Nombre de la AFP" name="afp_nombre" val={formData.afp_nombre} set={handleChange} />}
                             <Input label="CUSPP" name="cuspp" val={formData.cuspp} set={handleChange} />
                         </div>
                     </div>
                 </StepWrapper>}
 
                 {currentStep === 2 && <StepWrapper key="2">
-                    <SectionTitle title="Información Familiar" animatedIcon="familia" />
-                    <div className="mb-6 p-4 bg-blue-50 text-blue-800 rounded-xl border border-blue-100 text-sm flex items-center gap-3">
-                        <AnimatedIcon name="familia" size={26} bounceOnMount={false} />
-                        <span>Sección opcional. Compléta solo si tienes esposa/hijos.</span>
-                    </div>
+                    <SectionTitle title="Información familiar" animatedIcon="familia" />
+                    <p className="mb-5 px-4 py-3 rounded-[10px] bg-linen text-[15px] leading-5 text-muted">Sección opcional. Complétala solo si tienes esposa/o o hijos.</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <div>
-                            <div className="flex items-center gap-2 mb-4 border-b pb-2">
-                                <AnimatedIcon name="esposa" size={26} bounceOnMount={false} />
-                                <h4 className="font-bold text-slate-800">Esposa / Conviviente</h4>
-                            </div>
+                            <h4 className="mb-3 text-[17px] font-semibold text-ink">Esposa/o o conviviente</h4>
                             <div className="space-y-4">
                                 <Input label="DNI" val={formData.esposa_datos.dni} onChange={(e:any)=>handleEsposaChange('dni', e.target.value)} />
                                 <Input label="Nombres" val={formData.esposa_datos.nombres} onChange={(e:any)=>handleEsposaChange('nombres', e.target.value)} />
-                                <div className="grid grid-cols-2 gap-4"><Input label="A. Paterno" val={formData.esposa_datos.paterno} onChange={(e:any)=>handleEsposaChange('paterno', e.target.value)} /><Input label="A. Materno" val={formData.esposa_datos.materno} onChange={(e:any)=>handleEsposaChange('materno', e.target.value)} /></div>
+                                <div className="grid grid-cols-2 gap-4"><Input label="Apellido paterno" val={formData.esposa_datos.paterno} onChange={(e:any)=>handleEsposaChange('paterno', e.target.value)} /><Input label="Apellido materno" val={formData.esposa_datos.materno} onChange={(e:any)=>handleEsposaChange('materno', e.target.value)} /></div>
                             </div>
                         </div>
                         <div>
-                            <div className="flex justify-between items-center mb-4 border-b pb-2">
-                                <div className="flex items-center gap-2">
-                                    <AnimatedIcon name="hijos" size={26} bounceOnMount={false} />
-                                    <h4 className="font-bold text-slate-800">Hijos Registrados</h4>
-                                </div>
-                                <button onClick={addHijo} className="text-xs bg-slate-900 text-white px-3 py-1.5 rounded-lg font-bold hover:bg-slate-700 flex gap-1 items-center"><Plus size={12}/> AGREGAR</button>
+                            <div className="flex justify-between items-center mb-3">
+                                <h4 className="text-[17px] font-semibold text-ink">Hijos</h4>
+                                <button type="button" onClick={addHijo} className="ios-press h-11 flex items-center"><span className="h-8 px-3.5 rounded-full bg-ink text-white text-[15px] font-semibold flex items-center gap-1"><Plus size={16}/> Agregar</span></button>
                             </div>
-                            <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
-                                {formData.hijos_datos.length === 0 && <p className="text-slate-400 italic text-sm text-center py-4">No hay hijos registrados</p>}
+                            <div className="space-y-3">
+                                {formData.hijos_datos.length === 0 && <p className="text-[15px] text-muted text-center py-4">No hay hijos registrados.</p>}
                                 {formData.hijos_datos.map((hijo:any, idx:number) => (
-                                    <div key={idx} className="bg-slate-50 p-4 rounded-xl border border-slate-200 relative group">
-                                            <button onClick={()=>removeHijo(idx)} className="absolute top-2 right-2 text-slate-400 hover:text-red-500 bg-white p-1 rounded shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 size={14}/></button>
+                                    <div key={idx} className="bg-paper border border-mist p-4 pt-12 rounded-xl relative">
+                                            <span className="absolute top-4 left-4 text-[13px] font-medium text-muted">Hijo {idx + 1}</span>
+                                            <button type="button" onClick={()=>removeHijo(idx)} aria-label={`Quitar hijo ${idx + 1}`} className="absolute top-1 right-1 w-11 h-11 flex items-center justify-center text-coral"><Trash2 size={18}/></button>
                                             <div className="grid grid-cols-1 gap-3">
                                                 <Input label="Nombres" val={hijo.nombres} onChange={(e:any)=>handleHijoChange(idx, 'nombres', e.target.value)} />
                                                 <div className="grid grid-cols-2 gap-3">
                                                     <Input label="Paterno" val={hijo.paterno} onChange={(e:any)=>handleHijoChange(idx, 'paterno', e.target.value)} />
                                                     <Input label="Materno" val={hijo.materno} onChange={(e:any)=>handleHijoChange(idx, 'materno', e.target.value)} />
                                                 </div>
-                                                <Input label="Fecha Nacimiento" type="date" val={hijo.fecha_nacimiento} onChange={(e:any)=>handleHijoChange(idx, 'fecha_nacimiento', e.target.value)} />
+                                                <Input label="Fecha de nacimiento" type="date" val={hijo.fecha_nacimiento} onChange={(e:any)=>handleHijoChange(idx, 'fecha_nacimiento', e.target.value)} />
                                             </div>
                                     </div>
                                 ))}
@@ -954,78 +792,68 @@ export default function FichaForm() {
                 </StepWrapper>}
 
                 {currentStep === 3 && <StepWrapper key="3">
-                    <SectionTitle title="Información Laboral" animatedIcon="laboral" />
+                    <SectionTitle title="Información laboral" animatedIcon="laboral" />
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
                         <Input label="Cargo" name="cargo" val={formData.cargo} set={handleChange} required />
                         <ObraSelect value={formData.nombre_obra} onChange={(v) => setFormData((p:any) => ({ ...p, nombre_obra: v }))} required />
                         <Input label="Categoría" name="categoria" val={formData.categoria} set={handleChange} required />
-                        <Input label="Fecha Ingreso" type="date" name="fecha_ingreso" val={formData.fecha_ingreso} set={handleChange} />
+                        <Input label="Fecha de ingreso" type="date" name="fecha_ingreso" val={formData.fecha_ingreso} set={handleChange} />
                     </div>
-                    <SectionTitle title="Formación Académica" animatedIcon="formacionAcademica" />
+                    <SectionTitle title="Formación académica" animatedIcon="formacionAcademica" />
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <Select label="Nivel educativo" name="nivel_educativo" val={formData.nivel_educativo} set={handleChange} options={['Primaria', 'Secundaria', 'Técnico', 'Universitario']} />
-                            <Input label="Carrera / Oficio" name="carrera" val={formData.carrera} set={handleChange} />
-                            <Input label="Institución Educativa" name="centro_formacion" val={formData.centro_formacion} set={handleChange} className="md:col-span-2" />
+                            <Input label="Carrera u oficio" name="carrera" val={formData.carrera} set={handleChange} />
+                            <Input label="Institución educativa" name="centro_formacion" val={formData.centro_formacion} set={handleChange} className="md:col-span-2" />
                     </div>
                 </StepWrapper>}
 
                 {currentStep === 4 && <StepWrapper key="4">
-                    <SectionTitle title="En caso de emergencia llamar a:" animatedIcon="contactoEmergencia" />
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5 bg-emerald-50/50 p-6 rounded-2xl mb-10 border border-emerald-100">
-                        <Input label="Nombre Completo" name="emergencia_nombre" val={formData.emergencia_nombre} set={handleChange} required />
+                    <SectionTitle title="Contacto de emergencia" animatedIcon="contactoEmergencia" />
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
+                        <Input label="Nombre completo" name="emergencia_nombre" val={formData.emergencia_nombre} set={handleChange} required />
                         <Input label="Parentesco" name="emergencia_parentesco" val={formData.emergencia_parentesco} set={handleChange} required />
                         <Input label="Teléfono" name="emergencia_telefono" val={formData.emergencia_telefono} set={handleChange} required />
                     </div>
 
-                    <SectionTitle title="Documentos del Trabajador" animatedIcon="docs" />
+                    <SectionTitle title="Documentos del trabajador" animatedIcon="docs" />
                     {isStaff ? (
-                        <div className="mb-6 bg-sky-50 p-4 rounded-xl border border-sky-200 flex items-start gap-3">
-                            <div className="shrink-0 w-8 h-8 bg-sky-200 text-sky-900 rounded-lg flex items-center justify-center font-extrabold">i</div>
-                            <div className="text-xs text-sky-900">
-                                <p className="font-bold mb-1">Documentos opcionales.</p>
-                                <p className="text-sky-800">Por tu tipo de personal puedes subir los documentos que tengas, ninguno es obligatorio.</p>
-                            </div>
-                        </div>
+                        <p className="mb-5 px-4 py-3 rounded-[10px] bg-linen text-[15px] leading-5 text-muted">Por tu tipo de personal ningún documento es obligatorio. Sube los que tengas.</p>
                     ) : (
-                        <div className="mb-6 bg-amber-50 p-4 rounded-xl border border-amber-200 flex items-start gap-3">
-                            <div className="shrink-0 w-8 h-8 bg-amber-200 text-amber-900 rounded-lg flex items-center justify-center font-extrabold">!</div>
-                            <div className="text-xs text-amber-900">
-                                <p className="font-bold mb-1">DNI (Frontal y Reverso), Certiadulto y Carnet RETCC son obligatorios.</p>
-                                <p className="text-amber-800">Sin ellos no podrás avanzar al siguiente paso. Puedes subir PDF o tomar foto.</p>
-                            </div>
+                        <div className="mb-5 px-4 py-3 rounded-[10px] bg-amber-soft text-[15px] leading-5 text-amber-ink">
+                            <p className="font-semibold">DNI por ambos lados, antecedentes o CUL y carnet RETCC son obligatorios.</p>
+                            <p>Sin ellos no puedes pasar al siguiente paso. Sube un PDF o toma una foto.</p>
                         </div>
                     )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-8">
                         <div className="md:col-span-2">
-                             <ImageUpload label="DNI (Frontal y Reverso)" bucket="documentos" required={!isStaff} currentUrl={formData.doc_dni_trabajador} onUpload={(u:any)=>{ setFormData((prev: any) => ({...prev, doc_dni_trabajador:u})); if (u) analyzeDocWithAI('dni', u); else clearDocDates('dni') }} />
+                             <ImageUpload label="DNI por ambos lados" bucket="documentos" required={!isStaff} currentUrl={formData.doc_dni_trabajador} onUpload={(u:any)=>{ setFormData((prev: any) => ({...prev, doc_dni_trabajador:u})); if (u) analyzeDocWithAI('dni', u); else clearDocDates('dni') }} />
                         </div>
-                        <ImageUpload label="Certiadulto (Antecedentes)" bucket="documentos" required={!isStaff} currentUrl={formData.doc_certiadulto} onUpload={(u:any)=>{ setFormData((prev: any) => ({...prev, doc_certiadulto:u})); if (u) analyzeDocWithAI('antecedentes', u); else clearDocDates('antecedentes') }} />
+                        <ImageUpload label="Antecedentes o CUL" bucket="documentos" required={!isStaff} currentUrl={formData.doc_certiadulto} onUpload={(u:any)=>{ setFormData((prev: any) => ({...prev, doc_certiadulto:u})); if (u) analyzeDocWithAI('antecedentes', u); else clearDocDates('antecedentes') }} />
                         {!isStaff && (
                         <ImageUpload label="Carnet RETCC" bucket="documentos" required currentUrl={formData.doc_carnet_retcc} onUpload={(u:any)=>{ setFormData((prev: any) => ({...prev, doc_carnet_retcc:u})); if (u) analyzeDocWithAI('retcc', u); else clearDocDates('retcc') }} />
                         )}
-                        <ImageUpload label="Ant. Policiales" bucket="documentos" currentUrl={formData.doc_policiales} onUpload={(u:any)=>setFormData((prev: any) => ({...prev, doc_policiales:u}))} />
-                        <ImageUpload label="Ant. Penales" bucket="documentos" currentUrl={formData.doc_penales} onUpload={(u:any)=>setFormData((prev: any) => ({...prev, doc_penales:u}))} />
+                        <ImageUpload label="Antecedentes policiales" bucket="documentos" currentUrl={formData.doc_policiales} onUpload={(u:any)=>setFormData((prev: any) => ({...prev, doc_policiales:u}))} />
+                        <ImageUpload label="Antecedentes penales" bucket="documentos" currentUrl={formData.doc_penales} onUpload={(u:any)=>setFormData((prev: any) => ({...prev, doc_penales:u}))} />
                     </div>
 
-                    <SectionTitle title="Documentos Familiares" animatedIcon="familia" />
-                    <p className="text-xs text-slate-500 mb-4 italic">Estos documentos son opcionales. Súbelos si corresponde a tu caso.</p>
+                    <SectionTitle title="Documentos familiares" animatedIcon="familia" />
+                    <p className="text-[15px] leading-5 text-muted mb-4">Son opcionales. Súbelos si corresponden a tu caso.</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                        <ImageUpload label="Acta Matrimonio" bucket="documentos" currentUrl={formData.doc_esposa_matrimonio} onUpload={(u:any)=>setFormData((prev: any) => ({...prev, doc_esposa_matrimonio:u}))} />
-                        <ImageUpload label="DNI Esposa" bucket="documentos" currentUrl={formData.doc_esposa_dni} onUpload={(u:any)=>setFormData((prev: any) => ({...prev, doc_esposa_dni:u}))} />
-                        <ImageUpload label="DNI Hijos" bucket="documentos" currentUrl={formData.doc_hijos_dni} onUpload={(u:any)=>setFormData((prev: any) => ({...prev, doc_hijos_dni:u}))} />
-                        <ImageUpload label="Estudios Hijos" bucket="documentos" currentUrl={formData.doc_hijos_estudios} onUpload={(u:any)=>setFormData((prev: any) => ({...prev, doc_hijos_estudios:u}))} />
+                        <ImageUpload label="Acta de matrimonio" bucket="documentos" currentUrl={formData.doc_esposa_matrimonio} onUpload={(u:any)=>setFormData((prev: any) => ({...prev, doc_esposa_matrimonio:u}))} />
+                        <ImageUpload label="DNI de la esposa/o" bucket="documentos" currentUrl={formData.doc_esposa_dni} onUpload={(u:any)=>setFormData((prev: any) => ({...prev, doc_esposa_dni:u}))} />
+                        <ImageUpload label="DNI de los hijos" bucket="documentos" currentUrl={formData.doc_hijos_dni} onUpload={(u:any)=>setFormData((prev: any) => ({...prev, doc_hijos_dni:u}))} />
+                        <ImageUpload label="Constancia de estudios de los hijos" bucket="documentos" currentUrl={formData.doc_hijos_estudios} onUpload={(u:any)=>setFormData((prev: any) => ({...prev, doc_hijos_estudios:u}))} />
                     </div>
                 </StepWrapper>}
 
                 {currentStep === 5 && <StepWrapper key="5">
-                    <div className="text-center mb-8 flex flex-col items-center">
-                            <AnimatedIcon name="firma" size={56} surface="gradient" bounceOnMount />
-                            <h3 className="text-2xl font-bold text-slate-900 mt-3">Firma de Conformidad</h3>
-                            <p className="text-slate-500">Dibuja tu firma en el recuadro para validar la ficha.</p>
+                    <div className="mb-5">
+                            <h3 className="text-[20px] leading-[25px] font-semibold text-ink">Firma de conformidad</h3>
+                            <p className="mt-1 text-[15px] leading-5 text-muted">Dibuja tu firma en el recuadro para validar la ficha.</p>
                     </div>
                     {/* -- FIRMA CORREGIDA: No se bloquea al levantar el dedo -- */}
-                    <div className="border-2 border-slate-200 border-dashed rounded-2xl bg-slate-50 relative overflow-hidden h-56 mx-auto max-w-xl touch-none mb-8 shadow-inner hover:border-slate-300 transition-colors">
+                    <div className="border border-mist rounded-xl bg-bone relative overflow-hidden h-56 max-w-xl touch-none mb-5">
                         {/* Si ya existe firma guardada y no estamos editando (isCompleted), muestra imagen. Si no, muestra canvas */}
                         {isCompleted && formData.url_firma ? (
                              <img src={formData.url_firma} className="w-full h-full object-contain p-4" />
@@ -1035,55 +863,28 @@ export default function FichaForm() {
                         
                         {!isCompleted && (
                             <>
-                                <button onClick={clearSignature} className="absolute top-4 right-4 bg-white text-slate-700 hover:text-red-600 p-2 rounded-lg shadow-md border border-slate-100 transition-colors"><Eraser size={20}/></button>
-                                <div className="absolute bottom-2 left-0 w-full text-center text-xs text-slate-400 pointer-events-none">Firma dentro del recuadro (puedes levantar el dedo)</div>
+                                <button type="button" onClick={clearSignature} aria-label="Borrar firma" className="absolute top-2 right-2 w-11 h-11 rounded-full bg-paper border border-mist text-ink flex items-center justify-center"><Eraser size={18}/></button>
+                                <div className="absolute bottom-2 left-0 w-full text-center text-[13px] text-muted pointer-events-none">Firma dentro del recuadro. Puedes levantar el dedo.</div>
                             </>
                         )}
                     </div>
 
-                    <label className={`flex items-center gap-4 p-5 rounded-xl border cursor-pointer transition-all max-w-xl mx-auto ${declaracionAceptada ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-slate-900 ring-offset-2' : 'bg-white border-slate-200 hover:border-slate-300'}`}>
-                        <input type="checkbox" checked={declaracionAceptada} onChange={(e) => setDeclaracionAceptada(e.target.checked)} className="w-6 h-6 accent-emerald-500" />
-                        <div><span className="font-bold block text-sm">Declaración Jurada</span><span className={`text-xs ${declaracionAceptada ? 'text-slate-300' : 'text-slate-500'}`}>Declaro bajo juramento que toda la información consignada es verdadera.</span></div>
+                    <label className="flex items-start gap-3 p-4 rounded-xl bg-bone cursor-pointer max-w-xl">
+                        <input type="checkbox" checked={declaracionAceptada} onChange={(e) => setDeclaracionAceptada(e.target.checked)} className="mt-0.5 w-6 h-6 shrink-0 accent-[#111418]" />
+                        <span><span className="block text-[17px] leading-[22px] font-semibold text-ink">Declaración jurada</span><span className="block text-[15px] leading-5 text-muted">Declaro bajo juramento que toda la información consignada es verdadera.</span></span>
                     </label>
                 </StepWrapper>}
              </AnimatePresence>
         </div>
 
-        <div className="fixed bottom-0 left-0 w-full bg-white/70 backdrop-blur-xl border-t border-white/60 p-4 z-50 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.15)]">
-             <div className="max-w-5xl mx-auto">
-                 <div className="flex items-center justify-between mb-2 px-2">
-                    <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-stone-400">Paso {String(currentStep).padStart(2,'0')} / 05</span>
-                    <span className="flex-1 h-px bg-stone-200 mx-3"/>
-                    <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-700">{currentStep === 5 ? 'Enviar' : 'Siguiente'}</span>
-                 </div>
-                 <div className="flex justify-between items-center">
-                     <button
-                         onClick={() => setCurrentStep(p => Math.max(1, p - 1))}
-                         disabled={currentStep === 1}
-                         className={`flex items-center gap-2 font-extrabold px-6 py-3 rounded-xl uppercase tracking-[0.18em] text-xs transition-all ${currentStep === 1 ? 'opacity-0 pointer-events-none' : 'bg-white/70 backdrop-blur ring-1 ring-slate-200 border border-white/60 text-slate-700 hover:bg-white hover:shadow-md hover:shadow-slate-500/10'}`}
-                     >
-                         <ChevronLeft size={18}/> Atrás
-                     </button>
-                     {currentStep < 5 ? (
-                        <button
-                            onClick={handleNextStep}
-                            className="bg-gradient-to-br from-emerald-600 to-emerald-700 text-white font-extrabold uppercase tracking-[0.18em] text-xs px-8 py-3 rounded-xl hover:from-emerald-700 hover:to-emerald-800 transition-all flex items-center gap-2 shadow-lg shadow-emerald-500/30 ring-1 ring-white/40 active:scale-95"
-                        >
-                            Siguiente <ArrowRight size={18}/>
-                        </button>
-                     ) : (
-                        <button
-                            onClick={finalizarFicha}
-                            disabled={sending}
-                            className="bg-gradient-to-br from-slate-900 to-slate-800 text-white font-extrabold uppercase tracking-[0.18em] text-xs px-10 py-3 rounded-xl hover:from-slate-800 hover:to-slate-700 transition-all shadow-lg shadow-slate-900/30 ring-1 ring-white/40 flex items-center gap-2 active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
-                        >
-                            {sending ? <Loader2 className="animate-spin" size={18}/> : <><CheckCircle size={18}/> Enviar Ficha</>}
-                        </button>
-                     )}
-                 </div>
-             </div>
+        <div className="ios-blur fixed bottom-0 inset-x-0 z-50 border-t-[0.5px] border-ink/15 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
+            <div className="max-w-[640px] mx-auto flex gap-3">
+                {currentStep > 1 && <SecondaryButton className="!w-[120px] shrink-0" onClick={() => setCurrentStep(p => Math.max(1, p - 1))}>Atrás</SecondaryButton>}
+                {currentStep < 5
+                    ? <PrimaryButton onClick={handleNextStep}>Siguiente</PrimaryButton>
+                    : <PrimaryButton onClick={finalizarFicha} loading={sending}>Enviar ficha</PrimaryButton>}
+            </div>
         </div>
-      </div>
     </div>
   )
 }
@@ -1099,7 +900,6 @@ function ImageUpload({label, bucket, onUpload, currentUrl, required = false}: an
     
     const documentUrls = parseDocumentUrls(currentUrl);
     const primaryUrl = documentUrls[documentUrls.length - 1] || '';
-    const isPdf = primaryUrl.toLowerCase().includes('.pdf');
     
     // Si es DNI o Carnet usamos formato tarjeta, sino A4
     const captureFormat = (label.toLowerCase().includes('dni') || label.toLowerCase().includes('carnet')) 
@@ -1157,61 +957,55 @@ function ImageUpload({label, bucket, onUpload, currentUrl, required = false}: an
     const missingRequired = required && documentUrls.length === 0
     return (
         <>
-            <div className={`relative border-2 border-dashed rounded-xl p-4 text-center transition-all group min-h-44 overflow-hidden ${
-                documentUrls.length
-                    ? (isPdf ? 'border-red-500 bg-red-50/30' : 'border-emerald-500 bg-emerald-50/30')
-                    : missingRequired
-                        ? 'border-amber-400 bg-amber-50/40 hover:border-amber-500'
-                        : 'border-slate-300 hover:border-slate-400 hover:bg-slate-50'
+            <div className={`relative rounded-xl border p-3.5 ${required ? 'pt-11' : ''} text-left overflow-hidden ${
+                documentUrls.length ? 'bg-paper border-mist' : missingRequired ? 'bg-amber-soft/50 border-amber-ink/30' : 'bg-bone border-mist'
             }`}>
                 {required && (
-                    <span className={`absolute top-2 left-2 text-[9px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider z-20 ${
-                        documentUrls.length
-                            ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
-                            : 'bg-amber-200 text-amber-900 border border-amber-300 animate-pulse'
+                    <span className={`absolute top-3 left-3.5 h-6 px-2.5 rounded-full text-[12px] font-semibold flex items-center z-20 ${
+                        documentUrls.length ? 'bg-mint-soft text-mint-deep' : 'bg-amber-soft text-amber-ink'
                     }`}>
-                        {documentUrls.length ? '✓ OK' : 'Obligatorio'}
+                        {documentUrls.length ? 'Listo' : 'Obligatorio'}
                     </span>
                 )}
                 
                 <div className="flex flex-col gap-3 w-full relative z-10 pointer-events-auto">
                     {!uploading && (
                         <>
-                            <div className="flex flex-wrap justify-center gap-2">
-                                <label className="cursor-pointer inline-flex items-center gap-2 bg-white px-3 py-2 rounded-lg shadow-sm border border-slate-200 text-slate-500 hover:text-blue-600 hover:border-blue-200 transition-colors active:scale-95 text-xs font-bold" title="Subir Archivo">
+                            <div className="order-2 flex flex-wrap gap-2">
+                                <label className="cursor-pointer inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-paper border border-mist text-[13px] font-semibold text-ink active:scale-[0.97] transition-transform">
                                     <input type="file" accept="image/*,.pdf" multiple onChange={handleFile} className="hidden" />
-                                    <UploadCloud size={18}/>
+                                    <UploadCloud size={16}/>
                                     {documentUrls.length ? 'Agregar hoja' : 'Subir archivo'}
                                 </label>
-                                <button type="button" onClick={() => setShowScanTutorial(true)} className="inline-flex items-center gap-2 bg-white px-3 py-2 rounded-lg shadow-sm border border-slate-200 text-slate-500 hover:text-emerald-600 hover:border-emerald-200 transition-colors active:scale-95 text-xs font-bold" title="Tomar Foto">
-                                    <Camera size={18}/>
+                                <button type="button" onClick={() => setShowScanTutorial(true)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-paper border border-mist text-[13px] font-semibold text-ink active:scale-[0.97] transition-transform">
+                                    <Camera size={16}/>
                                     Escanear
                                 </button>
                                 {documentUrls.length > 0 && (
-                                     <button type="button" onClick={() => { setPreviewIndex(0); setPreviewModal(true) }} className="inline-flex items-center gap-2 bg-white px-3 py-2 rounded-lg shadow-sm border border-slate-200 text-slate-500 hover:text-slate-900 hover:border-slate-300 transition-colors active:scale-95 text-xs font-bold" title="Ver Documento">
-                                         <Eye size={18}/>
+                                     <button type="button" onClick={() => { setPreviewIndex(0); setPreviewModal(true) }} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-paper border border-mist text-[13px] font-semibold text-ink active:scale-[0.97] transition-transform">
+                                         <Eye size={16}/>
                                          Ver hojas
                                      </button>
                                 )}
                             </div>
-                            <div className="flex flex-col">
-                                <span className="text-xs font-bold text-slate-600 leading-tight px-1 line-clamp-2">{label}</span>
-                                <span className="text-[10px] text-slate-400 mt-1">
+                            <div className="order-1 flex flex-col">
+                                <span className="text-[17px] leading-[22px] font-semibold text-ink line-clamp-2">{label}</span>
+                                <span className="text-[13px] leading-[18px] text-muted">
                                     {documentUrls.length
                                         ? `${documentUrls.length} hoja${documentUrls.length > 1 ? 's' : ''} cargada${documentUrls.length > 1 ? 's' : ''}`
-                                        : 'PDF o Foto'}
+                                        : 'PDF o foto'}
                                 </span>
                             </div>
                             {documentUrls.length > 0 && (
-                                <div className="grid grid-cols-2 gap-2">
+                                <div className="order-3 grid grid-cols-2 gap-2">
                                     {documentUrls.slice(0, 4).map((url: string, index: number) => {
                                         const pagePdf = url.toLowerCase().includes('.pdf')
                                         return (
-                                            <div key={`${url}-${index}`} className="relative rounded-xl border border-slate-200 bg-white p-2">
+                                            <div key={`${url}-${index}`} className="relative rounded-[10px] border border-mist bg-paper p-2">
                                                 <button
                                                     type="button"
                                                     onClick={() => removePage(index)}
-                                                    className="absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-white/95 border border-slate-200 text-slate-400 hover:text-red-500 hover:border-red-200 flex items-center justify-center"
+                                                    className="absolute top-1 right-1 z-10 w-8 h-8 rounded-full bg-paper border border-mist text-coral flex items-center justify-center"
                                                     title="Quitar hoja"
                                                 >
                                                     <X size={12} />
@@ -1239,11 +1033,9 @@ function ImageUpload({label, bucket, onUpload, currentUrl, required = false}: an
                             )}
                         </>
                     )}
-                    {uploading && <div className="flex flex-col items-center"><Loader2 className="animate-spin text-blue-500" size={24}/><span className="text-[10px] font-bold text-blue-500 mt-2">Procesando...</span></div>}
+                    {uploading && <div className="flex items-center gap-2 text-[15px] text-muted"><Loader2 className="animate-spin" size={18}/> Procesando…</div>}
                 </div>
 
-                {primaryUrl && !isPdf && <div className="absolute inset-0 z-0 opacity-20 bg-center bg-cover blur-sm" style={{backgroundImage: `url(${primaryUrl})`}}></div>}
-                {primaryUrl && isPdf && <div className="absolute inset-0 z-0 opacity-10 flex items-center justify-center"><FileText size={60} className="text-red-500"/></div>}
             </div> 
 
             {showScanTutorial && (
@@ -1801,142 +1593,83 @@ function CameraCaptureModal({ onClose, onCapture, format }: { onClose: () => voi
 // --- COMPONENTES AUXILIARES (DEFINIDOS AL FINAL PARA SOLUCIONAR ERRORES) ---
 
 function WelcomeScreen({onStart}:any) {
-    const checklist: { key: AnimatedIconKey; text: string }[] = [
-        { key: 'personal', text: 'Datos personales y bancarios' },
-        { key: 'docs', text: 'Documentos del trabajador y familiares' },
-        { key: 'firma', text: 'Firma digital de conformidad' },
+    const partes = [
+        { icon: <User size={17}/>, text: 'Datos personales y bancarios' },
+        { icon: <FileBadge size={17}/>, text: 'Documentos del trabajador y familiares' },
+        { icon: <PenTool size={17}/>, text: 'Firma de conformidad' },
     ]
     return (
-        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 flex items-center justify-center p-4 sm:p-6 relative overflow-y-auto">
-            {/* Blobs decorativos mint */}
-            <motion.div
-                aria-hidden
-                animate={{ scale: [1, 1.15, 1], opacity: [0.35, 0.6, 0.35] }}
-                transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-                className="absolute -top-24 -right-20 w-80 h-80 bg-emerald-300/30 rounded-full blur-3xl pointer-events-none"
-            />
-            <motion.div
-                aria-hidden
-                animate={{ scale: [1.1, 1, 1.1], opacity: [0.25, 0.5, 0.25] }}
-                transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-                className="absolute -bottom-24 -left-24 w-96 h-96 bg-slate-300/30 rounded-full blur-3xl pointer-events-none"
-            />
-
-            <motion.div
-                initial={{ y: 24, opacity: 0, scale: 0.97 }}
-                animate={{ y: 0, opacity: 1, scale: 1 }}
-                transition={{ type: 'spring', stiffness: 200, damping: 24 }}
-                className="relative w-full max-w-4xl grid md:grid-cols-2 bg-white rounded-[28px] shadow-2xl shadow-slate-900/10 ring-1 ring-slate-200/70 overflow-hidden my-auto"
-            >
-                {/* HERO oscuro — arriba en móvil, izquierda en PC */}
-                <div className="relative bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 p-8 sm:p-10 flex flex-col justify-between text-white overflow-hidden min-h-[230px] md:min-h-[460px]">
-                    <motion.span
-                        aria-hidden
-                        className="absolute -top-16 -right-16 w-56 h-56 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"
-                        animate={{ scale: [1, 1.2, 1], opacity: [0.4, 0.7, 0.4] }}
-                        transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}
-                    />
-                    <div className="relative">
-                        <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-emerald-400">Portal Obrero · RUAG</span>
-                        <h2 className="text-2xl sm:text-3xl font-black mt-3 leading-tight">
-                            Tu legajo,<br/><span className="text-emerald-400">en orden.</span>
-                        </h2>
-                    </div>
-                    <div className="relative my-7 flex justify-center md:justify-start">
-                        <motion.div
-                            initial={{ scale: 0.6, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            transition={{ type: 'spring', stiffness: 220, damping: 16, delay: 0.2 }}
-                            className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl bg-white flex items-center justify-center shadow-xl shadow-emerald-900/20 ring-1 ring-white/30"
-                        >
-                            <AnimatedIcon name="docs" size={84} bounceOnMount={false}/>
-                        </motion.div>
-                    </div>
-                    <p className="relative text-xs sm:text-sm text-slate-300 leading-relaxed">
-                        Completa tu ficha una sola vez. Nosotros la mantenemos sincronizada y al día.
-                    </p>
-                </div>
-
-                {/* CONTENIDO — abajo en móvil, derecha en PC */}
-                <div className="p-8 sm:p-10 flex flex-col justify-center">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-600">00 — Bienvenida</span>
-                    <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mt-2 mb-3">
-                        Ficha <span className="italic text-emerald-600">de Datos</span>
-                    </h1>
-                    <p className="text-slate-500 text-sm leading-relaxed mb-7">
-                        Bienvenido al sistema <span className="font-extrabold text-slate-900">RUAG</span>.
-                        Ten a mano tu DNI y documentos.
-                    </p>
-                    <ul className="space-y-3 mb-8">
-                        {checklist.map((item, i) => (
-                            <motion.li
-                                key={item.key}
-                                initial={{ opacity: 0, x: -8 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ delay: 0.15 + i * 0.08, duration: 0.3 }}
-                                className="flex items-center gap-3 text-sm text-slate-700"
-                            >
-                                <span className="shrink-0 w-10 h-10 rounded-xl bg-emerald-50 ring-1 ring-emerald-100 flex items-center justify-center">
-                                    <AnimatedIcon name={item.key} size={24} bounceOnMount={false}/>
-                                </span>
-                                <span className="font-medium">{item.text}</span>
-                            </motion.li>
-                        ))}
-                    </ul>
-                    <motion.button
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.97 }}
-                        onClick={onStart}
-                        className="w-full bg-slate-900 hover:bg-slate-800 text-white py-4 rounded-2xl font-extrabold uppercase tracking-[0.18em] text-sm shadow-lg shadow-slate-900/20 flex items-center justify-center gap-2 transition-colors"
-                    >
-                        Comenzar <ArrowRight size={20}/>
-                    </motion.button>
-                </div>
-            </motion.div>
+        <div className="pb-6">
+            <h1 className="pt-1 text-[34px] leading-[41px] font-semibold tracking-[-0.4px] text-ink">Tu ficha de datos</h1>
+            <p className="mt-1 text-[17px] leading-[22px] text-muted">Complétala una sola vez. Ten a mano tu DNI y tus documentos.</p>
+            <SectionLabel>Vas a completar</SectionLabel>
+            <Group>
+                {partes.map((p) => <Row key={p.text} icon={p.icon} title={p.text} />)}
+            </Group>
+            <p className="mt-2 px-4 text-[13px] leading-[18px] text-muted">Son 5 pasos. Tu avance se guarda en este equipo.</p>
+            <PrimaryButton className="mt-6" onClick={onStart}>Comenzar</PrimaryButton>
         </div>
     )
 }
 
-function SectionTitle({title, icon, animatedIcon}: { title: string, icon?: any, animatedIcon?: AnimatedIconKey }) {
+function SectionTitle({title}: { title: string, icon?: unknown, animatedIcon?: string }) {
+    return <h2 className="mb-4 [&:not(:first-child)]:mt-8 text-[20px] leading-[25px] font-semibold text-ink">{title}</h2>
+}
+
+/** Dato de solo lectura de la ficha cerrada: rótulo pequeño y valor. */
+function ReadRow({ label, value }: { label: string, value?: string | null }) {
     return (
-        <motion.div
-            initial={{ x: -10, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ duration: 0.4 }}
-            className="flex items-center gap-3 mb-6 pb-3 border-b border-stone-200/70"
-        >
-            {animatedIcon ? (
-                <div className="w-12 h-12 rounded-xl bg-white/70 backdrop-blur ring-1 ring-white/70 border border-white/50 flex items-center justify-center shadow-sm shadow-slate-900/5">
-                    <AnimatedIcon name={animatedIcon} size={32} bounceOnMount />
-                </div>
-            ) : (
-                <div className="relative w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-50 to-slate-100 flex items-center justify-center text-emerald-700 shadow-sm ring-1 ring-emerald-100">
-                    {icon}
-                </div>
-            )}
-            <div className="flex-1">
-                <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-[0.22em]">RUAG · Ficha</span>
-                <h3 className="text-lg font-black text-stone-900 tracking-tight leading-none mt-0.5">{title}</h3>
+        <div className="ios-row pl-4">
+            <div className="ios-row-body pr-4 py-2.5">
+                <p className="text-[13px] leading-[18px] text-muted">{label}</p>
+                <p className="text-[17px] leading-[22px] text-ink whitespace-pre-line break-words">{String(value ?? '').trim() || '—'}</p>
             </div>
-        </motion.div>
+        </div>
     )
 }
-function SectionRead({title, icon, children}: any) {
+
+/** Documento de la ficha cerrada: estado, vencimiento y vista previa. */
+function DocRow({ label, url, vence }: { label: string, url?: string, vence?: ExpiryInfo }) {
+    const [open, setOpen] = useState(false)
+    const urls = parseDocumentUrls(url)
+    const subido = urls.length > 0
+    const nivel = subido ? vence?.level : undefined
+    const tone = !subido || nivel === 'por_vencer' ? 'amber' : nivel === 'vencido' ? 'coral' : 'mint'
+    const detalle = !subido ? 'Falta subirlo'
+        : nivel === 'vencido' || nivel === 'por_vencer' ? vence!.label
+        : vence?.date ? `Vence el ${formatDate(vence.date)}`
+        : urls.length > 1 ? `${urls.length} hojas` : 'Subido'
     return (
-        <div className="bg-white/70 backdrop-blur-xl p-6 rounded-2xl border border-white/60 ring-1 ring-white/60 shadow-md shadow-slate-900/5">
-            <div className="flex items-center gap-2 mb-4 text-stone-900 font-extrabold border-b border-stone-200/70 pb-2">
-                <span className="text-emerald-700">{icon}</span>
-                <h3 className="tracking-tight">{title}</h3>
-            </div>
-            {children}
-        </div>
+        <>
+            <Row
+                icon={tone === 'mint' ? <Check size={17} strokeWidth={2.6}/> : <FileWarning size={17}/>}
+                tone={tone}
+                title={label}
+                subtitle={detalle}
+                subtitleClass={tone === 'coral' ? 'text-coral' : tone === 'amber' ? 'text-amber-ink' : 'text-muted'}
+                onClick={subido ? () => setOpen(true) : undefined}
+            />
+            {open && <DocumentPreviewModal label={label} urls={urls} onClose={() => setOpen(false)} />}
+        </>
+    )
+}
+
+const CAMPO = 'w-full h-12 px-3.5 rounded-[10px] border outline-none text-[17px] transition-colors'
+const CAMPO_EDITABLE = 'bg-bone border-mist text-ink focus:bg-paper focus:border-ink placeholder:text-hint'
+const CAMPO_FIJO = 'bg-linen border-transparent text-muted cursor-not-allowed select-none'
+function Rotulo({ label, required, readOnly }: { label: string, required?: boolean, readOnly?: boolean }) {
+    return (
+        <span className="flex items-center justify-between mb-1.5 pl-1 text-[13px] leading-[18px] font-medium text-muted">
+            <span>{label}{required && <span className="text-coral"> *</span>}</span>
+            {readOnly && <Lock size={12} className="text-ash" aria-label="No editable" />}
+        </span>
     )
 }
 function Input({label, name, val, set, type="text", required=false, readOnly=false, onChange, placeholder, className=""}: any) {
     if (type === 'date') {
         return <DateInput label={label} name={name} val={val} set={set} onChange={onChange} required={required} readOnly={readOnly} className={className} />
     }
-    return <div className={className}><label className="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 pl-1"><span>{label} {required && <span className="text-red-500">*</span>}</span>{readOnly && <Lock size={10} className="text-slate-300" />}</label><input type={type} name={name} value={val || ''} onChange={onChange || set} readOnly={readOnly} placeholder={placeholder} className={`w-full p-3.5 rounded-xl border outline-none transition-all font-medium text-sm ${readOnly ? 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed select-none shadow-none' : 'bg-slate-50 border-slate-200 text-slate-800 focus:bg-white focus:border-slate-900 focus:ring-4 focus:ring-slate-100 placeholder:text-slate-300 shadow-sm'}`} /></div>
+    return <label className={`block ${className}`}><Rotulo label={label} required={required} readOnly={readOnly} /><input type={type} name={name} value={val || ''} onChange={onChange || set} readOnly={readOnly} placeholder={placeholder} className={`${CAMPO} ${readOnly ? CAMPO_FIJO : CAMPO_EDITABLE}`} /></label>
 }
 
 // --- Helpers de fecha ---
@@ -1997,10 +1730,7 @@ function DateInput({ label, name, val, set, onChange, required, readOnly, classN
     }
     return (
         <div className={className}>
-            <label className="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 pl-1">
-                <span>{label} {required && <span className="text-red-500">*</span>}</span>
-                {readOnly && <Lock size={10} className="text-slate-300" />}
-            </label>
+            <Rotulo label={label} required={required} readOnly={readOnly} />
             <div className="relative">
                 <input
                     type="date"
@@ -2010,110 +1740,40 @@ function DateInput({ label, name, val, set, onChange, required, readOnly, classN
                     readOnly={readOnly}
                     max={today}
                     min="1900-01-01"
-                    className={`w-full p-3.5 pr-12 rounded-xl border outline-none transition-all font-medium text-sm ${readOnly ? 'bg-slate-100 text-slate-500 border-slate-200 cursor-not-allowed select-none shadow-none' : 'bg-slate-50 border-slate-200 text-slate-800 focus:bg-white focus:border-slate-900 focus:ring-4 focus:ring-slate-100 placeholder:text-slate-300 shadow-sm'}`}
+                    className={`${CAMPO} pr-24 ${readOnly ? CAMPO_FIJO : CAMPO_EDITABLE}`}
                 />
                 {isoVal && age.text && (
-                    <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold px-2 py-1 rounded-md pointer-events-none ${age.future ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}`}>
+                    <span className={`absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold px-2 py-0.5 rounded-full pointer-events-none ${age.future ? 'bg-coral-soft text-coral' : 'bg-mint-soft text-mint-deep'}`}>
                         {age.text}
                     </span>
                 )}
             </div>
             {!isoVal && val && String(val).trim() && (
-                <p className="text-[10px] text-amber-600 mt-1 pl-1">No se pudo leer “{String(val)}”. Usa el selector.</p>
+                <p className="text-[13px] text-amber-ink mt-1 pl-1">No se pudo leer “{String(val)}”. Usa el selector.</p>
             )}
         </div>
     )
 }
-function Select({label, name, val, set, options=[], required=false}: any) { return <div><label className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 pl-1">{label} {required && <span className="text-red-500">*</span>}</label><div className="relative"><select name={name} value={val || ''} onChange={set} className="w-full p-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-slate-900 focus:ring-4 focus:ring-slate-100 outline-none transition-all font-medium text-sm text-slate-700 appearance-none cursor-pointer shadow-sm"><option value="">Seleccionar...</option>{options.map((o:string)=><option key={o} value={o}>{o}</option>)}</select><div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400"><ChevronRight className="rotate-90" size={16}/></div></div></div>}
-function Radio({label, name, val, current, set}: any) { return <label className={`flex items-center gap-3 cursor-pointer px-4 py-3 rounded-xl border transition-all w-full ${current === val ? 'bg-slate-900 text-white border-slate-900 shadow-lg shadow-slate-900/20' : 'bg-white border-slate-200 hover:border-slate-300'}`}><div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${current === val ? 'border-white' : 'border-slate-300'}`}>{current === val && <div className="w-2 h-2 rounded-full bg-white"/>}</div><input type="radio" name={name} value={val} checked={current === val} onChange={set} className="hidden"/><span className="font-bold text-sm">{label}</span></label>}
-function StepWrapper({children}: any) { return <motion.div initial={{opacity:0, x:20}} animate={{opacity:1, x:0}} exit={{opacity:0, x:-20}} className="p-1">{children}</motion.div>}
-function GridRead({children}: any) { return <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">{children}</div> }
-function FieldRead({label, val, full, highlight}: any) { return <div className={`${full ? 'col-span-1 md:col-span-2' : ''} flex flex-col`}><span className="text-[10px] font-bold text-slate-400 uppercase mb-1">{label}</span><span className={`text-sm font-medium border-b border-slate-100 pb-1 ${highlight ? 'text-blue-700 font-bold' : 'text-slate-800'}`}>{val || '-'}</span></div> }
-function DocRead({label, url}: any) {
-    const [previewOpen, setPreviewOpen] = useState(false)
-    const urls = parseDocumentUrls(url)
-    if (!urls.length) return null
-    const primaryUrl = urls[urls.length - 1]
-    const isPdf = primaryUrl.toLowerCase().includes('.pdf')
+function Select({label, name, val, set, options=[], required=false}: any) {
     return (
-        <>
-            <button
-                type="button"
-                onClick={() => setPreviewOpen(true)}
-                className={`w-full flex items-center gap-3 p-3 border rounded-lg hover:shadow-md transition-all group text-left ${isPdf ? 'bg-red-50 border-red-100 hover:border-red-300' : 'bg-white border-slate-200 hover:border-blue-300'}`}
-            >
-                <div className={`p-2 rounded ${isPdf ? 'bg-red-100 text-red-600' : 'bg-slate-100 text-slate-500'}`}>{isPdf ? <FileText size={16}/> : <ImageIcon size={16}/>}</div>
-                <div className="flex-1 overflow-hidden"><p className="text-xs font-bold text-slate-700 truncate">{label}</p><p className="text-[10px] text-slate-400">{urls.length > 1 ? `${urls.length} hojas` : (isPdf ? 'Documento PDF' : 'Imagen')}</p></div>
-                <Eye size={14} className="text-slate-300 group-hover:text-slate-500"/>
-            </button>
-
-            {previewOpen && (
-                <DocumentPreviewModal
-                    label={label}
-                    urls={urls}
-                    onClose={() => setPreviewOpen(false)}
-                />
-            )}
-        </>
+        <label className="block">
+            <Rotulo label={label} required={required} />
+            <span className="relative block">
+                <select name={name} value={val || ''} onChange={set} className={`${CAMPO} ${CAMPO_EDITABLE} appearance-none cursor-pointer pr-10`}>
+                    <option value="">Seleccionar…</option>
+                    {options.map((o:string)=><option key={o} value={o}>{o}</option>)}
+                </select>
+                <ChevronRight className="rotate-90 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-ash" size={16}/>
+            </span>
+        </label>
     )
 }
-
-// Slot que SIEMPRE se renderiza: si el documento existe lo abre en el modal,
-// si no, muestra un placeholder estilo "Pendiente de carga" como en la app móvil.
-function DocSlot({ label, url, optional = false }: { label: string, url?: string, optional?: boolean }) {
-    const [previewOpen, setPreviewOpen] = useState(false)
-    const urls = parseDocumentUrls(url)
-    const isUploaded = urls.length > 0
-    const primaryUrl = isUploaded ? urls[urls.length - 1] : ''
-    const isPdf = isUploaded && primaryUrl.toLowerCase().includes('.pdf')
-
-    if (!isUploaded) {
-        return (
-            <div className={`group relative w-full flex items-center gap-3 p-3 rounded-xl border-2 border-dashed transition-all ${optional ? 'bg-slate-50/50 border-slate-200' : 'bg-amber-50/50 border-amber-200'}`}>
-                <div className={`shrink-0 w-9 h-9 rounded-lg flex items-center justify-center ${optional ? 'bg-slate-100 text-slate-400' : 'bg-amber-100 text-amber-600'}`}>
-                    {optional ? <CloudOff size={16} /> : <FileWarning size={16} />}
-                </div>
-                <div className="flex-1 overflow-hidden">
-                    <p className={`text-xs font-bold truncate ${optional ? 'text-slate-500' : 'text-amber-900'}`}>{label}</p>
-                    <p className={`text-[10px] mt-0.5 flex items-center gap-1 ${optional ? 'text-slate-400' : 'text-amber-700'}`}>
-                        <Clock size={9} />
-                        {optional ? 'No registrado' : 'Pendiente de carga'}
-                    </p>
-                </div>
-            </div>
-        )
-    }
-
+function Radio({label, name, val, current, set}: any) {
+    const on = current === val
     return (
-        <>
-            <motion.button
-                type="button"
-                onClick={() => setPreviewOpen(true)}
-                whileHover={{ y: -2 }}
-                whileTap={{ scale: 0.98 }}
-                className={`group relative w-full flex items-center gap-3 p-3 border rounded-xl text-left transition-shadow hover:shadow-md ${isPdf ? 'bg-red-50 border-red-100 hover:border-red-300' : 'bg-emerald-50/60 border-emerald-100 hover:border-emerald-300'}`}
-            >
-                <div className={`shrink-0 w-9 h-9 rounded-lg flex items-center justify-center ${isPdf ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'}`}>
-                    {isPdf ? <FileText size={16}/> : <ImageIcon size={16}/>}
-                </div>
-                <div className="flex-1 overflow-hidden">
-                    <p className="text-xs font-bold text-slate-800 truncate">{label}</p>
-                    <p className={`text-[10px] mt-0.5 font-bold flex items-center gap-1 ${isPdf ? 'text-red-600' : 'text-emerald-600'}`}>
-                        <CheckCircle size={9} />
-                        {urls.length > 1 ? `${urls.length} hojas · LISTO` : (isPdf ? 'PDF · LISTO' : 'IMAGEN · LISTO')}
-                    </p>
-                </div>
-                <Eye size={14} className="text-slate-400 group-hover:text-slate-600"/>
-            </motion.button>
-
-            {previewOpen && (
-                <DocumentPreviewModal
-                    label={label}
-                    urls={urls}
-                    onClose={() => setPreviewOpen(false)}
-                />
-            )}
-        </>
+        <label className={`flex-1 h-12 flex items-center justify-center gap-2 rounded-[10px] border cursor-pointer text-[17px] font-semibold transition-colors ${on ? 'bg-ink border-ink text-white' : 'bg-paper border-mist text-ink'}`}>
+            <input type="radio" name={name} value={val} checked={on} onChange={set} className="sr-only"/>{label}
+        </label>
     )
 }
-
+function StepWrapper({children}: any) { return <motion.div initial={{opacity:0, x:16}} animate={{opacity:1, x:0}} exit={{opacity:0, x:-16, transition: { duration: 0.15 }}} transition={{ duration: 0.28, ease: EASE_IOS }}>{children}</motion.div>}

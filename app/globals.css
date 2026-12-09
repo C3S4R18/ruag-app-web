@@ -174,31 +174,6 @@ html.halloween * {
   scrollbar-color: #e2590a transparent;
 }
 
-/* Login: su identidad es azul, así que la temporada la remapea sólo ahí
-   (el resto del sitio conserva sus azules de información). */
-html.halloween .ruag-login {
-  --color-blue-50:  #f5f0ff;
-  --color-blue-100: #ede4ff;
-  --color-blue-200: #ffcaa0;
-  --color-blue-300: #ffa865;
-  --color-blue-400: #ff8f3a;
-  --color-blue-500: #ff7a1a;
-  --color-blue-600: #e2590a;
-  --color-blue-700: #b9440a;
-  --color-cyan-200: #c4b5fd;
-  --color-cyan-300: #a78bfa;
-  --color-sky-500:  #8b5cf6;
-  background: linear-gradient(180deg, #fffaf5 0%, #fdf3ea 52%, #ffffff 100%) !important;
-}
-
-html.halloween .ruag-login-aside {
-  background:
-    radial-gradient(circle at 82% 14%, rgba(255, 243, 214, 0.28), transparent 18%),
-    radial-gradient(circle at 18% 12%, rgba(124, 58, 237, 0.45), transparent 55%),
-    radial-gradient(circle at 85% 88%, rgba(255, 122, 26, 0.30), transparent 50%),
-    linear-gradient(160deg, #0b0813 0%, #1a1028 45%, #0b0813 100%) !important;
-}
-
 /* ──────────────────────────────────────────────────────────────────────────
  *  IDENTIDAD RUAG (tinta + menta) — misma paleta que la app Android.
  *  Tailwind v4 pinta con variables, así que redefinir la escala aquí cambia
@@ -254,4 +229,63 @@ html {
   textarea {
     font-size: 16px !important;
   }
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+ *  Portal del trabajador · estilo iPhone (rediseño 11.0, igual que Android)
+ *  Tokens = ui/theme/DesignSystem.kt de la app. Solo aplica dentro de
+ *  .ios-ui, así el panel de administración no cambia.
+ * ──────────────────────────────────────────────────────────────────── */
+@theme {
+  --color-bone: #F6F7F8;
+  --color-paper: #FFFFFF;
+  --color-linen: #F2F3F5;
+  --color-mist: #E4E6EA;
+  --color-mist-soft: #EDEEF1;
+  --color-ink: #111418;
+  --color-graphite: #2A2E36;
+  --color-muted: #5B616B;
+  --color-hint: #6E747E;
+  --color-ash: #9097A0;
+  --color-mint: #00B884;
+  --color-mint-deep: #08795A;
+  --color-mint-soft: #DAF4E9;
+  --color-amber-ink: #8A5A12;
+  --color-amber-soft: #FFF4E0;
+  --color-coral: #C23B3B;
+  --color-coral-soft: #FDECEC;
+  --ease-ios: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.ios-ui {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-geist), system-ui, sans-serif;
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  font-feature-settings: "tnum" 0;
+}
+.ios-ui .tnum { font-variant-numeric: tabular-nums; }
+
+/* Presión: escala 0.97, sin rebote. */
+.ios-press { transition: transform 160ms var(--ease-ios); }
+.ios-press:active { transform: scale(0.97); }
+
+/* Material translúcido de iOS (barra de pestañas, menús). */
+.ios-blur {
+  background: rgba(249, 249, 250, 0.88);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* Lista agrupada: el separador empieza después del ícono, como en iOS. */
+.ios-row + .ios-row .ios-row-body { border-top: 0.5px solid var(--color-mist); }
+
+/* Foco de teclado visible en todo lo tocable. */
+.ios-ui :is(button, a, [role="button"], select):focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ios-press:active { transform: none; }
 }

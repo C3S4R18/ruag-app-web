@@ -20,7 +20,7 @@ const normalize = (s: string) =>
     s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 export default function ObraSelect({
-    label = 'Obra / Proyecto',
+    label = 'Obra o proyecto',
     value,
     onChange,
     required = false,
@@ -85,42 +85,42 @@ export default function ObraSelect({
 
     return (
         <div className={className} ref={containerRef}>
-            <label className="flex items-center justify-between text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2 pl-1">
-                <span>{label} {required && <span className="text-red-500">*</span>}</span>
-                {isMissing && <span className="normal-case tracking-normal text-[10px] font-bold text-amber-600">⚠ no está en la lista</span>}
-            </label>
+            <span className="flex items-center justify-between mb-1.5 pl-1 text-[13px] leading-[18px] font-medium text-muted">
+                <span>{label}{required && <span className="text-coral"> *</span>}</span>
+                {isMissing && <span className="text-amber-ink">No está en la lista</span>}
+            </span>
 
             <button
                 type="button"
                 disabled={disabled}
                 onClick={() => setOpen(v => !v)}
-                className={`w-full p-3.5 rounded-xl border outline-none transition-all font-medium text-sm flex items-center justify-between gap-2 ${
+                className={`w-full h-12 px-3.5 rounded-[10px] border outline-none text-[17px] text-left flex items-center justify-between gap-2 ${
                     disabled
-                        ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                        ? 'bg-linen text-muted border-transparent cursor-not-allowed'
                         : selected
-                            ? 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-white hover:border-slate-300 shadow-sm'
+                            ? 'bg-bone border-mist text-ink'
                             : isMissing
-                                ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100 shadow-sm'
-                                : 'bg-slate-50 border-slate-200 text-slate-400 hover:bg-white hover:border-slate-300 shadow-sm'
-                } ${open ? 'ring-2 ring-slate-200' : ''}`}
+                                ? 'bg-amber-soft border-amber-ink/30 text-amber-ink'
+                                : 'bg-bone border-mist text-hint'
+                } ${open ? 'border-ink bg-paper' : ''}`}
             >
                 <div className="flex items-center gap-2.5 min-w-0">
-                    <Building2 size={16} className="shrink-0 text-slate-400"/>
+                    <Building2 size={16} className="shrink-0 text-ash"/>
                     {selected ? (
-                        <span className="truncate"><span className="font-mono text-[11px] text-slate-500 mr-1.5 bg-slate-200 px-1.5 py-0.5 rounded">{selected.numero}</span>{selected.nombre}</span>
+                        <span className="truncate"><span className="font-mono text-[13px] text-muted mr-1.5">{selected.numero}</span>{selected.nombre}</span>
                     ) : value ? (
-                        <span className="truncate italic">{value}</span>
+                        <span className="truncate">{value}</span>
                     ) : (
                         <span>Selecciona la obra…</span>
                     )}
                 </div>
-                <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`}/>
+                <ChevronDown size={16} className={`shrink-0 text-ash transition-transform ${open ? 'rotate-180' : ''}`}/>
             </button>
 
             {open && (
                 <div className="relative">
-                    <div className="absolute top-2 left-0 right-0 z-50 bg-white rounded-2xl shadow-2xl shadow-slate-900/20 border border-slate-200 overflow-hidden">
-                        <div className="p-2 border-b border-slate-100 bg-slate-50/60">
+                    <div className="absolute top-2 left-0 right-0 z-50 bg-paper rounded-xl shadow-[0_12px_32px_rgba(17,20,24,0.16)] border border-mist overflow-hidden">
+                        <div className="p-2 border-b-[0.5px] border-mist">
                             <div className="relative">
                                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
                                 <input
@@ -129,7 +129,7 @@ export default function ObraSelect({
                                     value={query}
                                     onChange={e => setQuery(e.target.value)}
                                     placeholder="Buscar por número o nombre…"
-                                    className="w-full pl-9 pr-9 py-2 rounded-lg bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-slate-400"
+                                    className="w-full h-10 pl-9 pr-9 rounded-[10px] bg-bone border border-transparent text-[17px] text-ink placeholder:text-hint outline-none focus:border-ink"
                                 />
                                 {query && (
                                     <button type="button" onClick={() => setQuery('')} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-slate-100">
@@ -140,13 +140,13 @@ export default function ObraSelect({
                         </div>
                         <div className="max-h-[280px] overflow-y-auto">
                             {loading ? (
-                                <div className="p-6 flex items-center justify-center gap-2 text-slate-400 text-xs">
+                                <div className="p-6 flex items-center justify-center gap-2 text-muted text-[15px]">
                                     <Loader2 size={14} className="animate-spin"/> Cargando obras…
                                 </div>
                             ) : filtered.length === 0 ? (
-                                <div className="p-6 text-center text-slate-400 text-xs">
-                                    <p className="font-bold">Sin resultados</p>
-                                    <p className="mt-1 text-slate-300">Si tu obra no aparece, pide al admin que la agregue a la lista maestra.</p>
+                                <div className="p-6 text-center text-[15px] text-muted">
+                                    <p className="font-semibold text-ink">Sin resultados</p>
+                                    <p className="mt-1">Si tu obra no aparece, pide al admin que la agregue a la lista maestra.</p>
                                 </div>
                             ) : (
                                 filtered.map(o => {
@@ -156,19 +156,19 @@ export default function ObraSelect({
                                             key={o.id}
                                             type="button"
                                             onClick={() => { onChange(o.nombre); setOpen(false) }}
-                                            className={`w-full text-left px-3 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors ${isSel ? 'bg-emerald-50/60' : ''}`}
+                                            className={`w-full min-h-[44px] text-left px-3 py-2.5 flex items-center justify-between gap-3 active:bg-linen ${isSel ? 'bg-linen' : ''}`}
                                         >
                                             <div className="flex items-center gap-2.5 min-w-0">
-                                                <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded shrink-0">{o.numero}</span>
-                                                <span className="text-sm font-medium text-slate-700 truncate">{o.nombre}</span>
+                                                <span className="font-mono text-[13px] text-muted shrink-0">{o.numero}</span>
+                                                <span className="text-[17px] text-ink truncate">{o.nombre}</span>
                                             </div>
-                                            {isSel && <Check size={14} className="text-emerald-600 shrink-0"/>}
+                                            {isSel && <Check size={16} className="text-ink shrink-0"/>}
                                         </button>
                                     )
                                 })
                             )}
                         </div>
-                        <div className="px-3 py-2 border-t border-slate-100 bg-slate-50/60 text-[10px] text-slate-400">
+                        <div className="px-3 py-2 border-t-[0.5px] border-mist text-[13px] text-muted">
                             {obras.length} obras en la lista maestra
                         </div>
                     </div>
