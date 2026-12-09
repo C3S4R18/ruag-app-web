@@ -26,6 +26,7 @@ Mismo diseño que la app Android 11.0 (tokens y reglas en `docs/design/ruag-digi
 
 **Piezas**
 - `app/globals.css`: tokens `@theme` (bone, paper, linen, mist, ink, graphite, muted, hint, ash, mint, mint-deep, amber-ink, coral…) y clases `.ios-ui`, `.ios-press`, `.ios-blur`, `.ios-row`/`.ios-row-body` (separador que empieza después del ícono).
+- `app/page.tsx` (login y registro): en el celular, estilo iPhone; desde 1024 px (PC, donde entran los administradores), tarjeta blanca centrada sobre un plano de obra a todo el ancho (`components/LoginFondo.tsx`, opción A aprobada en la página "Web (PC)" del lienzo). Un solo juego de campos (`Campo`) que se pinta como lista de iOS o con rótulo arriba (`CampoPc`). Sin datos del sistema ni capturas en el login.
 - `components/worker/ios.tsx`: `LargeTitle`, `SectionLabel`, `Group`, `Row`, `IconChip`, `Badge`, `PrimaryButton`, `SecondaryButton`, `ProgressBar`, `TabBar`, `Sheet`, `ActionSheet`, `Field`, `Segmented`, `EmptyState`, `EASE_IOS`.
 - `app/dashboard/page.tsx`: barra de pestañas (Inicio, Registros, SSOMA, Lectura, Perfil), Inicio (Para hoy, legajo, accesos), las cuatro pestañas, hojas Tu cuenta y Ayuda, renovar documento vencido, ventana para firmar.
 - `components/FichaForm.tsx`: ficha de 5 pasos y ficha cerrada (mismas reglas de documentos que la app).
